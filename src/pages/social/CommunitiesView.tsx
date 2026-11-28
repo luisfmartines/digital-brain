@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from 'react'
 import { ChevronDown, ChevronRight, Search, UsersRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { memberCount, useCommunityDirectory, useMyCommunities } from '../../features/social/communities'
+import { communityCategories, memberCount, useCommunityDirectory, useMyCommunities } from '../../features/social/communities'
 import { type ActivityCategory } from '../../features/workouts/activities'
 import ActivityPicker from '../../components/ui/ActivityPicker'
 import styles from './Social.module.css'
@@ -18,7 +18,7 @@ function CommunityList({ items }: { items: Cards }) {
             <span className={styles.coverSmall}>
               {community.photo_url ? <img src={community.photo_url} alt="" loading="lazy" /> : <UsersRound size={21} />}
             </span>
-            <div><strong>{community.name}</strong><small>{community.category} · {formatNumber.format(memberCount(community))} {memberCount(community) === 1 ? 'membro' : 'membros'}</small></div>
+            <div><strong>{community.name}</strong><small>{communityCategories(community).join(' · ')}<br />{formatNumber.format(memberCount(community))} {memberCount(community) === 1 ? 'membro' : 'membros'}</small></div>
             <ChevronRight className={styles.chevron} size={16} />
           </Link>
         </li>

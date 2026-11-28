@@ -11,14 +11,19 @@ export interface Community {
   name: string
   bio: string
   category: ActivityCategory
+  additional_categories?: ActivityCategory[]
   photo_url: string | null
   member_total: number
 }
 
-const COLUMNS = 'id, owner_id, name, bio, category, photo_url'
+const COLUMNS = 'id, owner_id, name, bio, category, additional_categories, photo_url'
 const people = 'id, display_name, username, avatar_url'
 const key = ['social', 'communities']
 const MEMBERS_PER_PAGE = 24
+
+export function communityCategories(community: Community) {
+  return [...new Set([community.category, ...(community.additional_categories ?? [])])]
+}
 
 export function memberCount(community: Community) {
   return community.member_total
@@ -30,7 +35,7 @@ export function useCommunityDirectory(category: ActivityCategory | '', search: s
     queryKey: [...key, 'directory', user?.id, category, search],
     enabled: !!user,
     queryFn: async ({ signal }) => {
-      const { data, error } = await supabase.rpc('list_community_cards', {
+      const { data, error } = await supabase.rpc('list_community_cards_with_categories', {
         mine_only: false, category_filter: category || null, search_term: search || null,
       }).abortSignal(signal)
       if (error) throw error
@@ -45,7 +50,7 @@ export function useMyCommunities() {
     queryKey: [...key, 'mine', user?.id],
     enabled: !!user,
     queryFn: async ({ signal }) => {
-      const { data, error } = await supabase.rpc('list_community_cards', {
+      const { data, error } = await supabase.rpc('list_community_cards_with_categories', {
         mine_only: true, category_filter: null, search_term: null,
       }).abortSignal(signal)
       if (error) throw error
@@ -109,20 +114,22 @@ export function useSaveCommunity(existing?: Community) {
   const cache = useQueryClient()
   return useMutation({
     mutationFn: async (input: {
-      id: string; name: string; bio: string; category: ActivityCategory; photo: File | null; keepCover: boolean
+      id: string; name: string; bio: string; categories: ActivityCategory[]; photo: File | null; keepCover: boolean
     }) => {
       if (!user) throw new Error('Entre novamente para salvar a comunidade.')
+      const [category, ...additionalCategories] = input.categories
+      if (!category) throw new Error('Selecione pelo menos uma categoria.')
       if (existing && existing.owner_id !== user.id) throw new Error('Apenas o dono pode editar a comunidade.')
       const { data, cleanUp } = await withSocialPhotos(user.id, input.id, input.photo ? [input.photo] : [], async (urls) => {
         if (existing) {
           const { data, error } = await supabase.from('communities')
-            .update({ name: input.name, bio: input.bio, category: input.category, photo_url: urls[0] ?? (input.keepCover ? existing.photo_url : null) })
+            .update({ name: input.name, bio: input.bio, category, additional_categories: additionalCategories, photo_url: urls[0] ?? (input.keepCover ? existing.photo_url : null) })
             .eq('id', existing.id).eq('owner_id', user.id).select('photo_url').single()
           return { data: data?.photo_url ?? null, error }
         }
-        return await supabase.rpc('create_community', {
+        return await supabase.rpc('create_community_with_categories', {
           draft_id: input.id, community_name: input.name, community_bio: input.bio,
-          community_category: input.category, cover_url: urls[0] ?? null,
+          community_category: category, additional_categories: additionalCategories, cover_url: urls[0] ?? null,
         })
       })
       await cleanUp(typeof data === 'string' ? [data] : [])

@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronRight, UsersRound } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import ActivityPicker from '../../components/ui/ActivityPicker'
 import { useAuth } from '../../features/auth/useAuth'
-import { useCommunity, useSaveCommunity, type Community } from '../../features/social/communities'
+import { communityCategories, useCommunity, useSaveCommunity, type Community } from '../../features/social/communities'
 import type { ActivityCategory } from '../../features/workouts/activities'
 import { AddSocialPhoto, PhotoPreview } from './SocialPhotos'
 import styles from './Social.module.css'
@@ -14,7 +14,7 @@ function CommunityEditor({ existing }: { existing?: Community }) {
   const [id] = useState(() => existing?.id ?? crypto.randomUUID())
   const [name, setName] = useState(existing?.name ?? '')
   const [bio, setBio] = useState(existing?.bio ?? '')
-  const [category, setCategory] = useState<ActivityCategory>(existing?.category ?? 'Musculação')
+  const [categories, setCategories] = useState<ActivityCategory[]>(() => existing ? communityCategories(existing) : ['Musculação'])
   const [choosing, setChoosing] = useState(false)
   const [photo, setPhoto] = useState<File | null>(null)
   const [keepCover, setKeepCover] = useState(true)
@@ -28,7 +28,7 @@ function CommunityEditor({ existing }: { existing?: Community }) {
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy || name.trim().length < 2) return
-    save.mutate({ id, name: name.trim(), bio: bio.trim(), category, photo, keepCover }, {
+    save.mutate({ id, name: name.trim(), bio: bio.trim(), categories, photo, keepCover }, {
       onSuccess: (id) => navigate('/feed/communities/' + id, { replace: true }),
     })
   }
@@ -49,8 +49,8 @@ function CommunityEditor({ existing }: { existing?: Community }) {
           </div>
           <label>Nome da comunidade<input value={name} onChange={(event) => setName(event.target.value)} required minLength={2} maxLength={64} /></label>
           <label>Bio<textarea value={bio} rows={5} onChange={(event) => setBio(event.target.value)} maxLength={500} placeholder="Conte para quem é a comunidade e o que vocês fazem juntos." /></label>
-          <button type="button" className={styles.chooseModality} aria-label="Modalidade" aria-haspopup="dialog" onClick={() => setChoosing(true)}>
-            <span><small>Modalidade</small><strong>{category}</strong></span><ChevronRight size={19} />
+          <button type="button" className={styles.chooseModality} aria-label="Categorias da comunidade" aria-haspopup="dialog" onClick={() => setChoosing(true)}>
+            <span><small>Categorias</small><strong>{categories.join(' · ')}</strong></span><ChevronRight size={19} />
           </button>
           <p className={styles.muted}>A comunidade aparece no diretório e qualquer pessoa com conta pode entrar.</p>
         </fieldset>
@@ -59,7 +59,8 @@ function CommunityEditor({ existing }: { existing?: Community }) {
           {save.isPending ? 'Salvando…' : existing ? 'Salvar alterações' : title}
         </button>
       </form>
-      {choosing && <ActivityPicker value={category} onClose={() => setChoosing(false)} onSelect={(value) => { setCategory(value); setChoosing(false) }} />}
+      {choosing && <ActivityPicker title="Categorias da comunidade" selected={categories} onClose={() => setChoosing(false)}
+        onConfirm={(values) => { setCategories(values); setChoosing(false) }} />}
     </main>
   )
 }

@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(({ userId }) => {
     localStorage.setItem('sb-psjuvnsgelfreckmmtky-auth-token', JSON.stringify({
       access_token: 'test-session', refresh_token: 'test-refresh',
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      expires_at: 1893456000,
       token_type: 'bearer', user: { id: userId, email: 'test@example.test' },
     }))
   }, { userId })
@@ -81,10 +81,10 @@ test.beforeEach(async ({ page }) => {
       challenge.active_days = challenge.joined ? 1 : 0
       return route.fulfill({ status: method === 'POST' ? 201 : 204 })
     }
-    if (name === 'create_community') {
+    if (name === 'create_community_with_categories') {
       const input = req.postDataJSON()
       groups.push({ id: input.draft_id, owner_id: userId, name: input.community_name, bio: input.community_bio,
-        category: input.community_category, photo_url: input.cover_url, host: me, members: [{ count: 0 }] })
+        category: input.community_category, additional_categories: input.additional_categories, photo_url: input.cover_url, host: me, members: [{ count: 0 }] })
       body = input.cover_url
     }
     if (name === 'communities') {
@@ -104,11 +104,11 @@ test.beforeEach(async ({ page }) => {
       body = id ? groups.find((group) => group.id === id) ?? null
         : groups.filter((group) => !url.searchParams.has('owner_id') || group.owner_id === userId)
     }
-    if (name === 'list_community_cards') {
+    if (name === 'list_community_cards_with_categories') {
       const { mine_only, search_term, category_filter } = req.postDataJSON()
       body = groups
         .filter((group) => (group.owner_id === userId || joined.has(group.id)) === mine_only)
-        .filter((group) => (!search_term || group.name.includes(search_term)) && (!category_filter || group.category === category_filter))
+        .filter((group) => (!search_term || group.name.includes(search_term)) && (!category_filter || [group.category, ...(group.additional_categories ?? [])].includes(category_filter)))
         .map((group) => ({ ...group, member_total: 1 + group.members[0].count }))
     }
     if (name === 'community_members') {
@@ -216,7 +216,7 @@ test('lists user-created challenges, supports joining and leaving, and creates o
   await expect(updated).toHaveCount(0)
 })
 
-test('opens an invitation from the notification center and displays the monthly summary card', async ({ page }) => {
+test('opens an invitation from the notification center', async ({ page }) => {
   await page.getByRole('button', { name: 'Notificações (1 nova)' }).click()
   const notifications = page.getByRole('dialog', { name: 'Notificações' })
   await expect(notifications.getByText('Convite para treinar: Corrida')).toBeVisible()
@@ -224,13 +224,43 @@ test('opens an invitation from the notification center and displays the monthly 
   await notifications.getByRole('button', { name: 'Aceitar convite' }).click()
   expect((await request).postDataJSON()).toMatchObject({ accept: true })
   await expect(page).toHaveURL('/workouts/active/dupla')
-  await page.goto('/?tab=monthly')
-  await expect(page.getByRole('heading', { name: 'Resumo mensal' })).toBeVisible()
+  await page.setViewportSize({ width: 320, height: 620 })
+  await page.route('**/rest/v1/follows?*', (route) => route.fulfill({ json: [{ following_id: hostId, follower_id: hostId }] }))
+  await page.route('**/rest/v1/workout_collaborations?*', (route) => route.fulfill({ status: 201 }))
+  await page.getByRole('button', { name: 'Convidar para treinar' }).click()
+  const invite = page.getByRole('dialog', { name: 'Convidar para treinar' })
+  await invite.getByRole('searchbox').fill('Marina')
+  const send = invite.getByRole('button', { name: 'Convidar', exact: true })
+  await expect(send).toBeVisible()
+  expect(await invite.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  await send.click()
+  await expect(invite.getByRole('button', { name: 'Enviado' })).toBeDisabled()
+})
+
+test('shows the previous monthly summary on days one through three in São Paulo', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-01-01T03:00:00Z'))
+  const summaryRequest = page.waitForRequest('**/rpc/monthly_activity_summary')
+  await page.goto('/')
+  expect((await summaryRequest).postDataJSON()).toEqual({ month_start: '2026-12-01' })
+  const summary = page.getByRole('dialog', { name: 'Resumo mensal' })
+  await expect(summary).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Resumo mensal' })).toHaveCount(0)
   await expect(page.getByText('1 h 20 min', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Compartilhar resumo' }).click()
   const preview = page.getByRole('dialog', { name: 'Compartilhar resumo' })
   await expect(preview.getByRole('img')).toHaveAttribute('src', /^data:image\/png;base64,/)
   await expect(preview.getByRole('link', { name: 'Baixar PNG' })).toHaveAttribute('download', 'hebbian-month.png')
+  await preview.getByRole('button', { name: 'Fechar' }).click()
+  await summary.getByRole('button', { name: 'Fechar' }).click()
+  await page.reload()
+  await expect(summary).toHaveCount(0)
+  await page.clock.setFixedTime(new Date('2027-01-04T02:59:00Z'))
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Seu resumo mensal chegou' })).toBeVisible()
+  await page.clock.setFixedTime(new Date('2027-01-04T03:00:00Z'))
+  await page.reload()
+  await expect(page.getByRole('tab', { name: 'Início' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Seu resumo mensal chegou' })).toHaveCount(0)
 })
 
 test('opens the side menu and creates, joins, and leaves communities', async ({ page }) => {
@@ -259,14 +289,18 @@ test('opens the side menu and creates, joins, and leaves communities', async ({ 
   await page.getByRole('link', { name: 'Criar comunidade' }).click()
   await page.getByLabel('Nome da comunidade').fill('Equipe do tatame')
   await page.getByLabel('Bio').fill('Treinos de terça e quinta.')
-  await page.getByRole('button', { name: 'Modalidade' }).click()
+  await page.getByRole('button', { name: 'Categorias da comunidade' }).click()
   await page.getByRole('searchbox', { name: 'Buscar modalidade' }).fill('Jiu')
   await page.getByRole('button', { name: 'Jiu-jitsu' }).click()
+  await page.getByRole('searchbox', { name: 'Buscar modalidade' }).fill('Corrida')
+  await page.getByRole('button', { name: 'Corrida' }).click()
+  await page.getByRole('button', { name: 'Confirmar categorias (3)' }).click()
   await attachPhoto(page, page.getByRole('main'))
   await expect(page.getByRole('img', { name: 'Foto da comunidade' })).toBeVisible()
   await page.getByRole('button', { name: 'Criar comunidade' }).click()
   await expect(page.getByRole('heading', { name: 'Equipe do tatame' })).toBeVisible()
   await expect(page.getByText('Você criou esta comunidade')).toBeVisible()
+  for (const category of ['Musculação', 'Jiu-jitsu', 'Corrida']) await expect(page.getByText(category, { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Editar comunidade' }).click()
   await expect(page.getByLabel('Nome da comunidade')).toHaveValue('Equipe do tatame')
   await page.getByLabel('Nome da comunidade').fill('Equipe do tatame BJJ')

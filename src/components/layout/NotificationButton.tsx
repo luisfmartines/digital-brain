@@ -41,7 +41,7 @@ export default function NotificationButton() {
           const Icon = icons[item.kind]
           const person = item.actor?.display_name || item.actor?.username
           const to = item.post_id ? `/feed/posts/${item.post_id}/comments` : item.challenge_id
-            ? `/?tab=feed&section=challenges&challenge=${item.challenge_id}` : item.kind === 'app' ? '/?tab=monthly' : null
+            ? `/?tab=feed&section=challenges&challenge=${item.challenge_id}` : null
           const title = item.kind === 'post' && person ? person + ' publicou no feed' : item.title
           return <li key={item.id} className={!item.read_at ? styles.unreadNotification : undefined}>
             <Icon size={19} aria-hidden="true" />

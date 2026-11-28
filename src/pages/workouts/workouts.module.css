@@ -7,8 +7,20 @@
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .cap { display: inline-flex; align-items: center; gap: 5px; font-size: 9px; font-weight: 700; letter-spacing: 0.1em; color: var(--color-text-muted); }
 .hint { font-size: 10px; color: var(--color-text-muted); }
-.invitePerson { display: flex; align-items: center; gap: 8px; }
-.invitePerson > span { flex: 1; }
+.inviteHint { margin: 0; color: var(--color-text-muted); font-size: .875rem; }
+.inviteSearch { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-surface-2); }
+.inviteSearch svg { flex: none; color: var(--color-secondary); }
+.inviteSearch input { width: 100%; min-width: 0; border: 0; background: transparent; color: var(--color-text); font: inherit; }
+.inviteSearch:focus-within { border-color: var(--color-secondary); }
+.inviteList { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; }
+.inviteList:empty { display: none; }
+.invitePerson { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px; border-radius: 10px; background: var(--color-surface-2); }
+.inviteName { display: grid; gap: 2px; font-size: .8rem; overflow-wrap: anywhere; }
+.inviteName small { color: var(--color-text-muted); }
+.inviteButton { display: inline-flex; align-items: center; gap: 4px; min-height: 42px; padding: 4px 8px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-primary-soft); color: var(--color-secondary); font-size: .75rem; font-weight: 800; white-space: nowrap; }
+.inviteButton:disabled { opacity: .65; }
+.summaryShare { position: sticky; bottom: 0; z-index: 2; margin-top: auto; padding: 8px 0 max(8px, env(safe-area-inset-bottom)); background: var(--color-bg); }
+.summaryShare > div > button { width: 100%; min-height: 46px; }
 .accentSm { font-size: 10px; font-weight: 700; color: var(--color-secondary); }
 .error { margin: 0; color: var(--color-danger); font-size: 13px; }
 .dot, .dotOff { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--color-secondary); }
@@ -355,14 +367,15 @@ dialog.restSheet { position: fixed; inset: auto 0 0; margin: 0 auto; width: min(
 .smallBtn { display: inline-flex; align-items: center; gap: 4px; padding: 9px 14px; border: 0; border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; box-shadow: var(--action-outline); }
 .smallBtn:disabled { opacity: 0.6; }
 .postCaption { margin: 0; font-weight: 700; }
-.post { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.post { display: flex; flex-direction: column; gap: 8px; padding: 11px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 .postHead { display: flex; align-items: center; gap: 10px; }
 .postModality { display: flex; align-items: center; gap: 5px; color: var(--color-secondary); font-size: .8125rem; font-weight: 800; overflow-wrap: anywhere; }
-.postTag { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--color-surface-3); font-size: 11px; }
+.postTag { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: space-between; align-items: center; padding: 8px 12px; border-radius: 10px; background: var(--color-surface-3); font-size: 11px; }
 .postTag span { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #f2b84b; }
 .postTag b { color: var(--color-secondary); }
-.photo { width: 100%; max-height: 360px; object-fit: cover; border-radius: var(--radius-md); }
-.postSummary { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px; border: 0; border-radius: var(--radius-md); background: var(--color-surface-3); color: inherit; text-align: left; cursor: pointer; }
+.photo { width: 100%; max-height: 280px; object-fit: cover; border-radius: var(--radius-md); }
+.postSummary { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 9px; border: 0; border-radius: var(--radius-md); background: var(--color-surface-3); color: inherit; text-align: left; cursor: pointer; }
+.postHead .rText, .postSummary .rText { min-width: 0; overflow-wrap: anywhere; }
 .postSummary:active { opacity: 0.8; }
 .chev { flex-shrink: 0; color: var(--color-text-muted); }
 .postActions { display: flex; align-items: center; gap: 16px; }

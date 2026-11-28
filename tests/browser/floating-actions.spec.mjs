@@ -43,7 +43,14 @@ test.beforeEach(async ({ page }) => {
     if (name === 'cancel_finance_recurring') {
       rules.splice(rules.findIndex((rule) => rule.id === req.postDataJSON().rule_id), 1)
     }
-    if (name === 'transactions') body = transactions
+    if (name === 'transactions') {
+      if (method === 'POST') {
+        const input = req.postDataJSON()
+        transactions.push({ ...input, id: 'spent', title: input.description })
+        return route.fulfill({ status: 201 })
+      }
+      body = transactions
+    }
     await route.fulfill({ json: body })
   })
 })
@@ -98,6 +105,22 @@ test('highlights every trained day even when a different day is selected', async
   await page.getByRole('button', { name: 'Semana anterior' }).click()
   await expect(trained).toHaveCount(0)
   await expect(page.getByText('0 dias com treino na semana')).toBeVisible()
+})
+
+test('records a new expense without cutting off the dialog on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 620 })
+  await page.goto('/finance')
+  await page.getByRole('button', { name: 'Adicionar em Finanças' }).click()
+  await page.getByRole('button', { name: /Novo lançamento/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'Novo lançamento' })
+  await dialog.getByRole('combobox', { name: 'Categoria' }).selectOption('transport')
+  await dialog.getByRole('textbox', { name: 'Valor' }).fill('2540')
+  await dialog.getByRole('textbox', { name: 'Descrição' }).fill('Ônibus')
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  const saving = page.waitForRequest((request) => request.url().includes('/rest/v1/transactions') && request.method() === 'POST')
+  await dialog.getByRole('button', { name: 'Salvar despesa' }).click()
+  expect((await saving).postDataJSON()).toMatchObject({ type: 'expense', amount: 25.4, description: 'Ônibus', category: 'transport' })
+  await expect(dialog).toHaveCount(0)
 })
 
 test('adds and cancels a subscription from the Finance floating button', async ({ page }) => {

@@ -11,11 +11,11 @@ export async function syncRecurringFinance() {
   if (error) throw error
 }
 
-export function useFinanceMonth(month: string) {
+export function useFinanceMonth(month: string, visible = true) {
   const { user } = useAuth()
   return useQuery({
     queryKey: ['finance', 'month', user?.id, month],
-    enabled: !!user,
+    enabled: !!user && visible,
     queryFn: async () => {
       const { from, to } = monthRange(month)
       await syncRecurringFinance()

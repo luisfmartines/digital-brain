@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { UserPlus } from 'lucide-react'
+import { Check, Search, UserPlus } from 'lucide-react'
 import Dialog from '../../components/ui/Dialog'
 import Avatar from '../../components/ui/Avatar'
 import { useFollowers, useFollowingProfiles } from '../../features/social/queries'
@@ -20,18 +20,22 @@ function InviteDialog({ workoutId, onClose }: { workoutId: string; onClose: () =
   const profiles = contacts.profiles.filter((person) => followerIds.has(person.id) && fold([person.display_name, person.username].join(' ')).includes(term))
 
   return <Dialog title="Convidar para treinar" onClose={onClose} busy={invite.isPending}>
-    <p>Convide alguém que segue você de volta. Cada pessoa registra as próprias cargas.</p>
-    <input type="search" aria-label="Buscar amigo" value={search} onChange={(event) => setSearch(event.target.value)} />
+    <p className={styles.inviteHint}>Cada pessoa registra as próprias cargas.</p>
+    <label className={styles.inviteSearch}><Search size={18} aria-hidden="true" />
+      <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Buscar amigo" placeholder="Nome ou @usuário" />
+    </label>
     {loading && <p role="status">Carregando amigos…</p>}
     {failed && <p role="alert">Não foi possível carregar seus contatos.</p>}
-    {!loading && !failed && !profiles.length && <p>Nenhum contato encontrado.</p>}
-    <ul className={styles.list}>
+    {!loading && !failed && !profiles.length && <p className={styles.inviteHint}>{term ? 'Nenhum amigo encontrado.' : 'Os perfis que seguem você de volta aparecem aqui.'}</p>}
+    <ul className={styles.inviteList}>
       {profiles.map((person) => <li key={person.id} className={styles.invitePerson}>
         <Avatar url={person.avatar_url} name={person.display_name} size={32} />
-        <span>{person.display_name || person.username || 'Pessoa'}</span>
-        <button type="button" className={styles.pauseBtn} disabled={invite.isPending || invited.includes(person.id)}
+        <div className={styles.inviteName}><strong>{person.display_name || person.username || 'Pessoa'}</strong>
+          {person.username && <small>@{person.username}</small>}
+        </div>
+        <button type="button" className={styles.inviteButton} disabled={invite.isPending || invited.includes(person.id)}
           onClick={() => invite.mutate(person.id, { onSuccess: () => setInvited((items) => [...items, person.id]) })}>
-          {invited.includes(person.id) ? 'Enviado' : 'Convidar'}
+          {invited.includes(person.id) ? <><Check size={14} /> Enviado</> : 'Convidar'}
         </button>
       </li>)}
     </ul>

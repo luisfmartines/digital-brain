@@ -108,6 +108,7 @@ function Overview() {
         <span className={styles.date}>{dateLabel}</span>
       </div>
 
+      <MonthlySummary />
       <h1 className={styles.hello}>Olá{firstName && <>{', '}<span>{firstName}</span></>}</h1>
       <p className={styles.sub}>Sua mente está limpa, {today} {today === 1 ? 'prioridade agendada' : 'prioridades agendadas'} para hoje.</p>
 
@@ -238,12 +239,12 @@ function Overview() {
 
 export default function HomePage() {
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'feed' ? 'feed' : params.get('tab') === 'monthly' ? 'monthly' : 'home'
+  const tab = params.get('tab') === 'feed' ? 'feed' : 'home'
 
   return (
     <div className={styles.page}>
       <div className={styles.tabs} role="tablist">
-        {(['home', 'feed', 'monthly'] as const).map((t) => (
+        {(['home', 'feed'] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -252,11 +253,11 @@ export default function HomePage() {
             className={tab === t ? styles.tabOn : styles.tab}
             onClick={() => setParams(t === 'home' ? {} : { tab: t }, { replace: true })}
           >
-            {t === 'home' ? 'Início' : t === 'feed' ? 'Feed' : 'Resumo mensal'}
+            {t === 'home' ? 'Início' : 'Feed'}
           </button>
         ))}
       </div>
-      {tab === 'feed' ? <SocialFeed /> : tab === 'monthly' ? <MonthlySummary /> : <Overview />}
+      {tab === 'feed' ? <SocialFeed /> : <Overview />}
     </div>
   )
 }

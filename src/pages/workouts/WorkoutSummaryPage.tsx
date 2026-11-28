@@ -136,7 +136,7 @@ export default function WorkoutSummaryPage() {
           onClick={() => fromLogbook ? back() : navigate('/?tab=feed', { replace: true })}>
           Continuar <ArrowRight size={15} />
         </button>
-        <ShareActivity label="Compartilhar treino" card={{
+        <div className={styles.summaryShare}><ShareActivity label="Compartilhar treino" card={{
           kind: 'workout', title: session.name, subtitle: end.toLocaleDateString('pt-BR'),
           highlight: pct + '%', highlightLabel: 'das séries concluídas',
           metrics: [
@@ -145,7 +145,7 @@ export default function WorkoutSummaryPage() {
             { label: 'Repetições', value: fmtNum(reps) },
           ],
           completed: [...new Set(done.map((set) => set.exercise.name))],
-        }} />
+        }} /></div>
       </div>
     </div>
   )

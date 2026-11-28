@@ -72,7 +72,7 @@ button.start:disabled { opacity: 0.6; }
 .quote p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--color-text); }
 .quote small { font-size: 10px; color: var(--color-text-muted); }
 /* Alternador Home | Feed */
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: var(--radius-md); background: var(--color-surface); }
+.tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px; border-radius: var(--radius-md); background: var(--color-surface); }
 .tab, .tabOn { padding: 10px 4px; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-muted); font-size: 12px; font-weight: 700; cursor: pointer; }
 .tabOn { background: var(--color-surface-2); color: var(--color-text); }
 

@@ -67,8 +67,7 @@ export default function AppShell() {
   const modules: string[] = profile?.enabled_modules ?? []
   const homeTab = pathname === '/' ? new URLSearchParams(search).get('tab') : null
   const isFeed = homeTab === 'feed'
-  const isMonthly = homeTab === 'monthly'
-  const showAi = modules.includes('assistant') && pathname === '/' && !isFeed && !isMonthly
+  const showAi = modules.includes('assistant') && pathname === '/' && !isFeed
   const showWorkout =
     modules.includes('workouts') && !pathname.startsWith('/workouts') && (ALWAYS_SHOW_WORKOUT_FAB || !!active)
   const fabCount = Number(showAi) + Number(showWorkout)
@@ -76,7 +75,7 @@ export default function AppShell() {
   return (
     <div className={styles.shell}>
       <div className={styles.frame}>
-        <AppHeader title={isFeed ? 'Feed' : isMonthly ? 'Resumo mensal' : PAGE_TITLES[pathname] ?? 'Perfil'} />
+        <AppHeader title={isFeed ? 'Feed' : PAGE_TITLES[pathname] ?? 'Perfil'} />
         <main className={`${styles.content} ${fabCount === 1 ? styles.contentFab : ''} ${fabCount === 2 ? styles.contentFab2 : ''}`}>
           <CalendarConnectionNotice />
           <Outlet />

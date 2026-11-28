@@ -26,17 +26,22 @@ export default function FinancePage() {
   const hidden = profile.data?.hide_finances === true
   const visibility = useMutation({
     mutationFn: async (hide: boolean) => {
-      if (!profile.data) throw new Error('Perfil indisponível.')
-      const { error } = await supabase.from('profiles').update({ hide_finances: hide }).eq('id', profile.data.id)
+      const id = profile.data?.id
+      if (!id) throw new Error('Perfil indisponível.')
+      const { error } = await supabase.from('profiles').update({ hide_finances: hide }).eq('id', id).select('id').single()
       if (error) throw error
+      return { id, hide }
     },
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['profile', profile.data?.id] }),
+    onSuccess: ({ id, hide }) => {
+      cache.setQueryData(['profile', id], (current: typeof profile.data) => current && ({ ...current, hide_finances: hide }))
+      void cache.invalidateQueries({ queryKey: ['profile', id] })
+    },
   })
   const [month, setMonth] = useState(() => monthKey())
   const [menu, setMenu] = useState(false)
   const [incomeOpen, setIncomeOpen] = useState(false)
   const [action, setAction] = useState<'menu' | 'once' | 'recurring' | null>(null)
-  const { data, isPending, error, refetch } = useFinanceMonth(month)
+  const { data, isPending, error, refetch } = useFinanceMonth(month, profile.isSuccess && !hidden)
 
   const current = month === monthKey()
   const summary = useMemo(() => (data ? buildSummary(data.income, data.rows) : null), [data])
@@ -93,7 +98,7 @@ export default function FinancePage() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.topRow}>
+      {!hidden && <div className={styles.topRow}>
         <div className={styles.monthWrap}>
           <button type="button" className={styles.monthPill} onClick={() => setMenu((o) => !o)} aria-haspopup="listbox" aria-expanded={menu}>
             <CalendarDays size={15} /> {monthLabel(month)} <ChevronDown size={14} />
@@ -114,20 +119,25 @@ export default function FinancePage() {
           )}
         </div>
         <span className={styles.sync}><i className={online ? styles.dot : styles.dotOff} /> {online ? 'Sync Ativo' : 'Offline'}</span>
-      </div>
+      </div>}
 
       <div>
         <h1 className={styles.title}>Finanças &amp; Orçamento</h1>
         <p className={styles.sub}>Controle de capital e margem livre</p>
       </div>
 
-      <button type="button" className={styles.monthPill} disabled={!profile.data || visibility.isPending} aria-pressed={hidden}
-        onClick={() => visibility.mutate(!hidden)}>
-        {hidden ? <Eye size={17} /> : <EyeOff size={17} />} {hidden ? 'Mostrar finanças' : 'Ocultar finanças'}
-      </button>
-      {visibility.isError && <p role="alert">Não foi possível alterar a visibilidade.</p>}
-      {hidden ? <p className={styles.empty}>Seus dados financeiros estão ocultos.</p> : profile.isSuccess && body}
-      {!hidden && <FloatingAction icon={LaunchIcon} label="Adicionar em Finanças" onClick={() => setAction('menu')} />}
+      {profile.isPending && <p role="status">Carregando preferências…</p>}
+      {profile.isError && <p role="alert">Não foi possível carregar suas preferências. <button type="button" onClick={() => profile.refetch()}>Tentar novamente</button></p>}
+      {profile.isSuccess && <section className={hidden ? styles.card + ' ' + styles.hiddenPanel : styles.hiddenPanel} aria-label="Visibilidade das finanças">
+        {hidden && <strong>Seus dados financeiros estão ocultos.</strong>}
+        <button type="button" className={styles.monthPill + ' ' + styles.visibilityButton} disabled={visibility.isPending} aria-pressed={hidden}
+          onClick={() => { setAction(null); setIncomeOpen(false); setMenu(false); visibility.mutate(!hidden) }}>
+          {hidden ? <Eye size={17} /> : <EyeOff size={17} />} {hidden ? 'Mostrar finanças' : 'Ocultar finanças'}
+        </button>
+        {visibility.isError && <p role="alert">Não foi possível alterar a visibilidade. Tente novamente.</p>}
+      </section>}
+      {profile.isSuccess && !hidden && body}
+      {profile.isSuccess && !hidden && <FloatingAction icon={LaunchIcon} label="Adicionar em Finanças" onClick={() => setAction('menu')} />}
       {action === 'menu' && <ActionSheet title="Adicionar em Finanças" onClose={() => setAction(null)}>
         <button type="button" onClick={() => setAction('once')}><CirclePlus size={21} /><span><strong>Novo lançamento</strong><small>Registre uma despesa ou uma receita.</small></span></button>
         <button type="button" onClick={() => setAction('recurring')}><Repeat size={21} /><span><strong>Nova recorrência</strong><small>Adicione uma assinatura ou outro valor que se repete.</small></span></button>

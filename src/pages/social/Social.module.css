@@ -93,6 +93,7 @@ dialog.composer {
 .pageHeader { display: flex; align-items: center; gap: 12px; }
 .pageHeader h1 { margin: 0; font-size: 1.15rem; }
 .iconButton { width: 44px; padding: 0; }
+.categoryList { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
 .communityHero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; padding: var(--card-padding); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: linear-gradient(135deg, var(--color-primary-soft), transparent 65%), var(--color-surface); }
 .communityHero h2 { margin: 3px 0; font-size: clamp(1.35rem, 6.5vw, 2rem); overflow-wrap: anywhere; }
 .communityHero p { margin: 0; color: var(--color-text-muted); font-size: .875rem; }

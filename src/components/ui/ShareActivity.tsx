@@ -21,12 +21,19 @@ const themes: Record<CardKind, { label: string; color: string; background: strin
   day: { label: 'Meu dia', color: '#cbfc55', background: '#151714', panel: '#242920' },
   workout: { label: 'Treino', color: '#cbfc55', background: '#151714', panel: '#242920' },
   habits: { label: 'Mapa de hábitos', color: '#8be3b4', background: '#112520', panel: '#1f3830' },
-  month: { label: 'Resumo mensal', color: '#b7c4ff', background: '#191a30', panel: '#282b48' },
+  month: { label: 'Resumo mensal', color: '#cbfc55', background: '#111115', panel: '#23232a' },
   profile: { label: 'Perfil', color: '#f8d28d', background: '#292018', panel: '#3e3025' },
 }
 
 function renderCard(card: Card) {
-  const theme = themes[card.kind]
+  const theme = { ...themes[card.kind] }
+  const tokens = card.kind === 'month' ? getComputedStyle(document.documentElement) : null
+  const textColor = tokens?.getPropertyValue('--color-text').trim() || '#ffffff'
+  if (tokens) {
+    theme.color = tokens.getPropertyValue('--color-secondary').trim() || theme.color
+    theme.background = tokens.getPropertyValue('--color-bg').trim() || theme.background
+    theme.panel = tokens.getPropertyValue('--color-surface-2').trim() || theme.panel
+  }
   const canvas = document.createElement('canvas')
   canvas.width = 864
   canvas.height = 1080
@@ -50,7 +57,7 @@ function renderCard(card: Card) {
   fill(theme.background, 0, 0, 864, 1080)
   fill(theme.color, 64, 66, 28, 10, 5)
   draw(theme.label, 108, 83, 31, theme.color, 592, 700)
-  draw(card.title, 64, 177, 62, '#ffffff', 736, 750)
+  draw(card.title, 64, 177, 62, textColor, 736, 750)
   if (card.subtitle) draw(card.subtitle, 66, 229, 28, '#d8d9df', 732)
   let top = 278
 
@@ -84,7 +91,7 @@ function renderCard(card: Card) {
     const x = 64 + (index % columns) * 378
     const y = top + Math.floor(index / columns) * rowHeight
     fill(theme.panel, x, y, width, monthly ? 176 : 61, monthly ? 24 : 12)
-    draw(metric.label, x + 18, y + (monthly ? 54 : 40), monthly ? 27 : 25, '#fff', width - 36)
+    draw(metric.label, x + 18, y + (monthly ? 54 : 40), monthly ? 27 : 25, textColor, width - 36)
     draw(metric.value, x + (monthly ? 18 : 452), y + (monthly ? 128 : 40), monthly ? 47 : 27, theme.color, monthly ? 322 : 268, 750)
   }
   top += Math.ceil((card.metrics?.length ?? 0) / columns) * rowHeight
@@ -98,7 +105,7 @@ function renderCard(card: Card) {
   }
 
   fill(theme.color, 64, 979, 736, 2)
-  draw('Hebbian', 64, 1033, 30, '#ffffff', 300, 750)
+  draw('Hebbian', 64, 1033, 30, textColor, 300, 750)
   return canvas.toDataURL('image/png')
 }
 

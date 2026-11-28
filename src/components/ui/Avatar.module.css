@@ -1,12 +1,13 @@
 .avatar {
   display: grid;
   place-items: center;
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   overflow: hidden;
   border-radius: 50%;
   background: var(--color-surface-2);
   color: var(--color-text);
   font-weight: 700;
 }
-.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .ring { box-shadow: 0 0 0 1px var(--color-bg), 0 0 0 2px var(--color-secondary); }

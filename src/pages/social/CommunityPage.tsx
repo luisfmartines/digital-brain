@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import Avatar from '../../components/ui/Avatar'
 import { useConfirmation } from '../../components/ui/useConfirmation'
 import { useAuth } from '../../features/auth/useAuth'
-import { memberCount, useCommunity, useCommunityMembers, useCommunityMembership, useDeleteCommunity } from '../../features/social/communities'
+import { communityCategories, memberCount, useCommunity, useCommunityMembers, useCommunityMembership, useDeleteCommunity } from '../../features/social/communities'
 import type { Profile } from '../../features/social/queries'
 import { publicAppOrigin, useDevice } from '../../expo/device'
 import styles from './Social.module.css'
@@ -59,7 +59,7 @@ export default function CommunityPage() {
       {community && <>
         <section className={styles.communityHero}>
           <span className={styles.coverLarge}>{community.photo_url ? <img src={community.photo_url} alt="" /> : <UsersRound size={34} />}</span>
-          <div><span className={styles.category}>{community.category}</span><h2>{community.name}</h2>
+          <div><div className={styles.categoryList}>{communityCategories(community).map((category) => <span className={styles.category} key={category}>{category}</span>)}</div><h2>{community.name}</h2>
             <p>{memberCount(community)} {memberCount(community) === 1 ? 'membro' : 'membros'} · Pública</p>
           </div>
           {community.bio && <p className={styles.bio}>{community.bio}</p>}
