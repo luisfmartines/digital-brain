@@ -41,7 +41,7 @@ export default function FinancePage() {
   const [menu, setMenu] = useState(false)
   const [incomeOpen, setIncomeOpen] = useState(false)
   const [action, setAction] = useState<'menu' | 'once' | 'recurring' | null>(null)
-  const { data, isPending, error, refetch } = useFinanceMonth(month, profile.isSuccess && !hidden)
+  const { data, isPending, error, refetch } = useFinanceMonth(month, profile.isSuccess)
 
   const current = month === monthKey()
   const summary = useMemo(() => (data ? buildSummary(data.income, data.rows) : null), [data])
@@ -61,13 +61,13 @@ export default function FinancePage() {
   } else {
     const over = summary.margin < 0
     const onTrack = !over && (!current || summary.base === 0 || summary.spent / summary.base <= monthElapsed(month) + 0.05)
-    const chip = over ? 'Estourado' : `${summary.freePct}% Livre / ${onTrack ? 'Seguro' : 'Atenção'}`
+    const chip = over ? 'Estourado' : `${hidden ? '•••' : summary.freePct + '%'} Livre / ${onTrack ? 'Seguro' : 'Atenção'}`
     const insight = buildInsight({ summary, savingsGoal: data.savingsGoal, month })
 
     body = (
       <>
         {data.income <= 0 && (
-          <button type="button" className={`${styles.card} ${styles.setup}`} onClick={() => setIncomeOpen(true)}>
+          <button type="button" className={`${styles.card} ${styles.setup}`} disabled={hidden} onClick={() => setIncomeOpen(true)}>
             <strong>Defina sua renda mensal</strong>
             <span>Sem ela não dá para calcular sua sobra. Toque para informar.</span>
           </button>
@@ -77,28 +77,29 @@ export default function FinancePage() {
           label={current ? 'SOBRA ESTIMADA DO MÊS' : 'SOBRA DO MÊS'}
           chip={chip}
           pace={dailyPace(summary.margin, month)}
+          hidden={hidden}
         />
-        <Breakdown summary={summary} onEditIncome={() => setIncomeOpen(true)} />
-        <Composition summary={summary} />
-        <RecurringTransactions />
+        <Breakdown summary={summary} hidden={hidden} onEditIncome={() => setIncomeOpen(true)} />
+        <Composition summary={summary} hidden={hidden} />
+        <RecurringTransactions hidden={hidden} />
         {insight && (
           <section className={`${styles.card} ${styles.insight}`}>
             <span className={styles.iconBox}><Sparkles size={18} /></span>
             <div>
               <strong>Insight da Synapse <i /></strong>
-              <p>{insight}</p>
+              <p>{hidden ? 'Mostre os valores para ler a análise do mês.' : insight}</p>
             </div>
           </section>
         )}
-        <TransactionList rows={data.rows} />
-        {incomeOpen && <IncomeSheet income={data.income} savingsGoal={data.savingsGoal} onClose={() => setIncomeOpen(false)} />}
+        <TransactionList rows={data.rows} hidden={hidden} />
+        {!hidden && incomeOpen && <IncomeSheet income={data.income} savingsGoal={data.savingsGoal} onClose={() => setIncomeOpen(false)} />}
       </>
     )
   }
 
   return (
     <div className={styles.page}>
-      {!hidden && <div className={styles.topRow}>
+      <div className={styles.topRow}>
         <div className={styles.monthWrap}>
           <button type="button" className={styles.monthPill} onClick={() => setMenu((o) => !o)} aria-haspopup="listbox" aria-expanded={menu}>
             <CalendarDays size={15} /> {monthLabel(month)} <ChevronDown size={14} />
@@ -119,7 +120,7 @@ export default function FinancePage() {
           )}
         </div>
         <span className={styles.sync}><i className={online ? styles.dot : styles.dotOff} /> {online ? 'Sync Ativo' : 'Offline'}</span>
-      </div>}
+      </div>
 
       <div>
         <h1 className={styles.title}>Finanças &amp; Orçamento</h1>
@@ -128,16 +129,15 @@ export default function FinancePage() {
 
       {profile.isPending && <p role="status">Carregando preferências…</p>}
       {profile.isError && <p role="alert">Não foi possível carregar suas preferências. <button type="button" onClick={() => profile.refetch()}>Tentar novamente</button></p>}
-      {profile.isSuccess && <section className={hidden ? styles.card + ' ' + styles.hiddenPanel : styles.hiddenPanel} aria-label="Visibilidade das finanças">
-        {hidden && <strong>Seus dados financeiros estão ocultos.</strong>}
+      {profile.isSuccess && <section className={styles.hiddenPanel} aria-label="Visibilidade das finanças">
         <button type="button" className={styles.monthPill + ' ' + styles.visibilityButton} disabled={visibility.isPending} aria-pressed={hidden}
           onClick={() => { setAction(null); setIncomeOpen(false); setMenu(false); visibility.mutate(!hidden) }}>
-          {hidden ? <Eye size={17} /> : <EyeOff size={17} />} {hidden ? 'Mostrar finanças' : 'Ocultar finanças'}
+          {hidden ? <Eye size={17} /> : <EyeOff size={17} />} {hidden ? 'Mostrar valores' : 'Ocultar valores'}
         </button>
         {visibility.isError && <p role="alert">Não foi possível alterar a visibilidade. Tente novamente.</p>}
       </section>}
-      {profile.isSuccess && !hidden && body}
-      {profile.isSuccess && !hidden && <FloatingAction icon={LaunchIcon} label="Adicionar em Finanças" onClick={() => setAction('menu')} />}
+      {profile.isSuccess && body}
+      {profile.isSuccess && <FloatingAction icon={LaunchIcon} label="Adicionar em Finanças" onClick={() => setAction('menu')} />}
       {action === 'menu' && <ActionSheet title="Adicionar em Finanças" onClose={() => setAction(null)}>
         <button type="button" onClick={() => setAction('once')}><CirclePlus size={21} /><span><strong>Novo lançamento</strong><small>Registre uma despesa ou uma receita.</small></span></button>
         <button type="button" onClick={() => setAction('recurring')}><Repeat size={21} /><span><strong>Nova recorrência</strong><small>Adicione uma assinatura ou outro valor que se repete.</small></span></button>

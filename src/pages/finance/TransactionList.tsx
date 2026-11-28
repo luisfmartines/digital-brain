@@ -32,7 +32,7 @@ function tagOf(r: TxRow): { text: string; good: boolean } | null {
 const cat = (r: TxRow) => (r.type === 'income' ? INCOME_CATEGORY : categoryOf(r.category))
 const money = (r: TxRow) => `${r.type === 'income' ? '+' : '-'}${formatBRL(Math.abs(r.amount))}`
 
-export default function TransactionList({ rows }: { rows: TxRow[] }) {
+export default function TransactionList({ rows, hidden }: { rows: TxRow[]; hidden: boolean }) {
   const [all, setAll] = useState(false)
   const [open, setOpen] = useState<TxRow | null>(null)
   const shown = all ? rows : rows.slice(0, PREVIEW)
@@ -66,7 +66,7 @@ export default function TransactionList({ rows }: { rows: TxRow[] }) {
                     </small>
                   </span>
                   <span className={styles.txAmount}>
-                    <b className={r.type === 'income' ? styles.pos : ''}>{money(r)}</b>
+                    <b className={r.type === 'income' ? styles.pos : ''}>{hidden ? 'R$ ••••' : money(r)}</b>
                     <small>{c.label}</small>
                   </span>
                 </button>
@@ -76,12 +76,12 @@ export default function TransactionList({ rows }: { rows: TxRow[] }) {
         </ul>
       )}
 
-      {open && <TransactionSheet row={open} onClose={() => setOpen(null)} />}
+      {open && <TransactionSheet row={open} hidden={hidden} onClose={() => setOpen(null)} />}
     </section>
   )
 }
 
-function TransactionSheet({ row, onClose }: { row: TxRow; onClose: () => void }) {
+function TransactionSheet({ row, onClose, hidden }: { row: TxRow; onClose: () => void; hidden: boolean }) {
   const remove = useDeleteTransaction()
   const [confirm, setConfirm] = useState(false)
   const c = cat(row)
@@ -95,7 +95,7 @@ function TransactionSheet({ row, onClose }: { row: TxRow; onClose: () => void })
           <button type="button" className={styles.sheetClose} onClick={onClose} aria-label="Fechar"><X size={18} /></button>
         </div>
         <dl className={styles.details}>
-          <div><dt>Valor</dt><dd className={row.type === 'income' ? styles.pos : ''}>{money(row)}</dd></div>
+          <div><dt>Valor</dt><dd className={row.type === 'income' ? styles.pos : ''}>{hidden ? 'R$ ••••' : money(row)}</dd></div>
           <div><dt>Categoria</dt><dd>{c.label}</dd></div>
           <div><dt>Data</dt><dd>{whenLabel(row)}</dd></div>
           {tag && <div><dt>Origem</dt><dd>{tag.text}</dd></div>}

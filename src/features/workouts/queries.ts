@@ -442,6 +442,7 @@ export function useFinalizeWorkout(workoutId: string) {
     scope: { id: `workout-session:${workoutId}` },
     mutationFn: async ({ photos, updateRoutine }: { photos: Blob[]; updateRoutine: boolean }) => {
       if (!user) throw new Error('Entre novamente para finalizar o treino.')
+      if (photos.length > MAX_PHOTOS) throw new Error(`Anexe até ${MAX_PHOTOS} fotos.`)
       const bucket = supabase.storage.from('post-media')
       const uploads = await Promise.allSettled(photos.map(async (photo) => {
         const path = `${user.id}/${workoutId}-${crypto.randomUUID()}.jpg`
@@ -478,6 +479,27 @@ export function useFinalizeWorkout(workoutId: string) {
       void qc.invalidateQueries({ queryKey: ['monthly-activity'] })
       qc.invalidateQueries({ queryKey: ['social'] })
       return refresh
+    },
+  })
+}
+
+export function useRemoveFinishedWorkout(workoutId: string, onRemoved: () => void) {
+  const cache = useQueryClient()
+  return useMutation({
+    scope: { id: `workout-session:${workoutId}` },
+    mutationFn: async () => {
+      const { error } = await supabase.rpc('remove_finished_workout', { session_id: workoutId })
+      if (error) throw new Error('Não foi possível remover o treino. Tente novamente.')
+    },
+    onSuccess: () => {
+      onRemoved()
+      return Promise.all([
+        cache.invalidateQueries({ queryKey: ['workouts'] }),
+        cache.invalidateQueries({ queryKey: ['social'] }),
+        cache.invalidateQueries({ queryKey: ['profile'] }),
+        cache.invalidateQueries({ queryKey: ['home'] }),
+        cache.invalidateQueries({ queryKey: ['monthly-activity'] }),
+      ])
     },
   })
 }
@@ -585,3 +607,4 @@ export function useExerciseHistory(exerciseId?: string) {
     },
   })
 }
+import { MAX_PHOTOS } from '../social/publishing'

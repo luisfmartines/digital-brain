@@ -1,14 +1,16 @@
 import { useState, type FormEvent } from 'react'
-import { CalendarDays, Pencil, Trash2, Trophy, UsersRound } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Pencil, Trash2, Trophy, UsersRound } from 'lucide-react'
 import FloatingAction from '../../components/ui/FloatingAction'
 import { useConfirmation } from '../../components/ui/useConfirmation'
 import { MAX_PHOTOS } from '../../features/social/publishing'
 import { AddSocialPhoto, PhotoPreview } from './SocialPhotos'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useBackNavigation } from '../../hooks/useBackNavigation'
 import Dialog from '../../components/ui/Dialog'
 import { addDays, localDateStr, parseDate } from '../../lib/date'
 import { useChallengeMembership, useChallenges, useSaveChallenge, useDeleteChallenge, type Challenge } from '../../features/social/challenges'
 import styles from './Social.module.css'
+import workouts from '../workouts/workouts.module.css'
 
 const formatDate = (day: Date) => day.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
 const challengeCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
@@ -66,7 +68,7 @@ function ChallengeForm({ existing, close }: { existing?: Challenge; close: () =>
   )
 }
 
-function ChallengeCard({ challenge, featured }: { challenge: Challenge; featured: boolean }) {
+function ChallengeCard({ challenge, featured, detail = false }: { challenge: Challenge; featured: boolean; detail?: boolean }) {
   const membership = useChallengeMembership(challenge.id)
   const remove = useDeleteChallenge()
   const confirmation = useConfirmation()
@@ -79,7 +81,7 @@ function ChallengeCard({ challenge, featured }: { challenge: Challenge; featured
       <Trophy size={21} aria-hidden="true" />
       <div className={styles.challengeInfo}>
         <div className={styles.challengeHeading}>
-          <h2>{challenge.name}</h2>
+          <h2>{detail ? challenge.name : <Link to={`/feed/challenges/${challenge.id}`}>{challenge.name}</Link>}</h2>
           {challenge.closed ? <small>Encerrado</small> : challenge.is_creator ? <small>Criado por você</small>
             : challenge.joined && <small>Participando</small>}
         </div>
@@ -113,6 +115,23 @@ function ChallengeCard({ challenge, featured }: { challenge: Challenge; featured
       </div>
     </li>
   )
+}
+
+export function ChallengePage() {
+  const { id } = useParams()
+  const back = useBackNavigation('/?tab=feed&section=challenges')
+  const query = useChallenges(id)
+  const challenge = query.data?.pages[0]?.find((item) => item.id === id)
+  return <main className={styles.standalone}>
+    <header className={styles.detailHeader}>
+      <button className={workouts.back} type="button" onClick={back} aria-label="Voltar"><ArrowLeft size={20} /></button>
+      <h1>Desafio</h1>
+    </header>
+    {query.isPending ? <p role="status">Carregando desafio…</p>
+      : query.isError ? <p role="alert">Não foi possível carregar o desafio. <button type="button" onClick={() => query.refetch()}>Tentar novamente</button></p>
+        : challenge ? <ul className={styles.challengeList}><ChallengeCard challenge={challenge} featured detail /></ul>
+          : <p>Este desafio está indisponível.</p>}
+  </main>
 }
 
 export default function ChallengesView() {

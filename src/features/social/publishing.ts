@@ -4,7 +4,7 @@ import { useAuth } from '../auth/useAuth'
 import type { ActivityCategory } from '../workouts/activities'
 import { resizeImage } from '../workouts/utils'
 
-export const MAX_PHOTOS = 6
+export const MAX_PHOTOS = 3
 const MAX_BYTES = 6 * 1024 * 1024
 const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif'])
 
@@ -18,6 +18,7 @@ export function photoError(file: File) {
 export async function withSocialPhotos<T>(
   userId: string, draftId: string, files: File[], save: (urls: string[]) => Promise<{ data: T; error: { code: string } | null }>,
 ) {
+  if (files.length > MAX_PHOTOS) throw new Error(`Anexe até ${MAX_PHOTOS} fotos.`)
   const bucket = supabase.storage.from('post-media')
   const uploaded: string[] = []
   async function cleanUp(urls: string[] = []) {

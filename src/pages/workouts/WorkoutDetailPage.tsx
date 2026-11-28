@@ -10,6 +10,7 @@ import { fmtNum, mins, volumeOf, workoutSeconds } from '../../features/workouts/
 import { formatDistance } from '../../features/workouts/activities'
 import ExerciseImage, { CustomExercisePhoto } from './ExerciseImage'
 import FinishedWorkoutPhotos from './FinishedWorkoutPhotos'
+import RemoveFinishedWorkout from './RemoveFinishedWorkout'
 import styles from './workouts.module.css'
 
 const kg = (n: number | null) => (n === null ? '—' : `${Number(n.toFixed(2))} kg`)
@@ -113,6 +114,7 @@ export default function WorkoutDetailPage() {
             )
           })}
         </section>}
+        {isOwner && <RemoveFinishedWorkout id={w.id} onRemoved={back} />}
       </div>
     </div>
   )

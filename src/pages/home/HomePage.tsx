@@ -208,19 +208,19 @@ function Overview() {
         </section>
       )}
 
-      {has('finance') && !profile?.hide_finances && (
+      {has('finance') && (
         <section className={styles.card}>
           <div className={`${styles.cardHead} ${styles.financeHead}`}>
             <span className={styles.iconBox}><Wallet size={18} /></span>
             <div className={styles.titleBox}>
               <span className={styles.cap}>Saldo do mês</span>
-              <strong>{formatBRL(margin)}</strong>
+              <strong>{profile?.hide_finances ? 'R$ ••••' : formatBRL(margin)}</strong>
             </div>
-            <span className={styles.badge}>{onTrack ? 'No orçamento' : 'Acima do orçamento'}</span>
+            <span className={styles.badge}>{profile?.hide_finances ? 'Valores ocultos' : onTrack ? 'No orçamento' : 'Acima do orçamento'}</span>
           </div>
           <div className={styles.progress}><div style={{ width: `${Math.round(elapsed * 100)}%` }} /></div>
           <div className={styles.footRow}>
-            <span>Limite seguro: {formatBRL(burn)} / dia</span>
+            <span>Limite seguro: {profile?.hide_finances ? 'R$ ••••' : formatBRL(burn)} / dia</span>
             <span className={styles.accent}>{Math.round(elapsed * 100)}% do mês decorridos</span>
           </div>
         </section>

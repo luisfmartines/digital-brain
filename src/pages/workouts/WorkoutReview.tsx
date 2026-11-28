@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Camera, Flag, Trash2 } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import PhotoPicker from '../../components/ui/PhotoPicker'
+import { MAX_PHOTOS as maxPhotos } from '../../features/social/publishing'
 import { useFinalizeWorkout, type Session } from '../../features/workouts/queries'
 import { fmtNum, resizeImage, volumeOf } from '../../features/workouts/utils'
 import styles from './workouts.module.css'
-
-const maxPhotos = 6
 
 function DraftThumbnail({ photo, index, disabled, onRemove }: {
   photo: Blob; index: number; disabled: boolean; onRemove: () => void

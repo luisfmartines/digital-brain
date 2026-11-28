@@ -9,6 +9,7 @@ import { fmtNum, mins, muscleLabel, volumeOf, workoutSeconds } from '../../featu
 import styles from './workouts.module.css'
 import WorkoutReview from './WorkoutReview'
 import FinishedWorkoutPhotos from './FinishedWorkoutPhotos'
+import RemoveFinishedWorkout from './RemoveFinishedWorkout'
 
 export default function WorkoutSummaryPage() {
   const { id = '' } = useParams()
@@ -131,6 +132,7 @@ export default function WorkoutSummaryPage() {
         )}
 
         <FinishedWorkoutPhotos workoutId={session.id} photos={photos} />
+        <RemoveFinishedWorkout id={session.id} onRemoved={back} />
 
         <button type="button" className={styles.primary}
           onClick={() => fromLogbook ? back() : navigate('/?tab=feed', { replace: true })}>

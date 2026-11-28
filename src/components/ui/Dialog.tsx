@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { X, type LucideIcon } from 'lucide-react'
 import styles from './Dialog.module.css'
 
-export default function Dialog({ title, children, onClose, busy = false, className }: {
+export default function Dialog({ title, children, onClose, busy = false, className, closeIcon: CloseIcon = X, closeLabel = 'Fechar' }: {
   title: string; children: ReactNode; onClose: () => void; busy?: boolean; className?: string
+  closeIcon?: LucideIcon; closeLabel?: string
 }) {
   const panel = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -20,7 +21,7 @@ export default function Dialog({ title, children, onClose, busy = false, classNa
       <div className={styles.panel}>
         <header className={styles.header}>
           <h2 id={titleId}>{title}</h2>
-          <button type="button" className={styles.close} aria-label="Fechar" disabled={busy} onClick={onClose}><X size={20} /></button>
+          <button type="button" className={styles.close} aria-label={closeLabel} disabled={busy} onClick={onClose}><CloseIcon size={20} /></button>
         </header>
         {children}
       </div>

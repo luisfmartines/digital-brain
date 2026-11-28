@@ -21,6 +21,12 @@ test.beforeEach(async ({ page }) => {
   const invitationId = '99999999-9999-4999-8999-999999999991'
   const notificationId = '99999999-9999-4999-8999-999999999992'
   let invited = false
+  const invitationTime = new Date().toISOString()
+  const teammates = [
+    host,
+    { id: '55555555-5555-4555-8555-555555555555', display_name: 'João', username: 'joao' },
+    { id: '66666666-6666-4666-8666-666666666666', display_name: 'Bia', username: 'bia' },
+  ]
   const groups = [{ id: groupId, owner_id: hostId, name: 'Corrida de bairro', bio: 'Treinos no parque aos sábados.', category: 'Corrida', photo_url: null, host, members: [{ count: 0 }] }]
   const joined = new Set()
   const challenges = [{
@@ -34,15 +40,27 @@ test.beforeEach(async ({ page }) => {
     const name = url.pathname.split('/').at(-1)
     const method = req.method()
     let body = []
-    if (name === 'profiles') body = url.searchParams.get('id')?.startsWith('in.') ? [me, host] : url.searchParams.get('id') === 'eq.' + hostId ? host : me
+    if (name === 'profiles') body = url.searchParams.get('id')?.startsWith('in.') ? [me, ...teammates] : url.searchParams.get('id') === 'eq.' + hostId ? host : me
     if (name === 'app_notifications') body = [{ id: notificationId, kind: 'invite', title: 'Convite para treinar: Corrida',
-      invitation_id: invitationId, created_at: new Date().toISOString(), read_at: invited ? new Date().toISOString() : null,
+      invitation_id: invitationId, created_at: invitationTime, read_at: invited ? new Date().toISOString() : null,
       actor: host, invitation: { status: invited ? 'accepted' : 'pending', guest_workout: invited ? 'dupla' : null } }]
     if (name === 'workouts' && url.searchParams.get('id') === 'eq.dupla') body = {
       id: 'dupla', name: 'Corrida em dupla', started_at: new Date().toISOString(), ended_at: null,
       paused_seconds: 0, workout_sets: [], routine_id: null,
     }
+    if (name === 'workouts' && url.searchParams.get('id') && url.searchParams.get('id') !== 'eq.dupla') {
+      const post = posts.find((row) => 'eq.' + row.workout?.id === url.searchParams.get('id'))
+      body = post ? [{ ...post.workout, user_id: post.user_id, photo_urls: post.photo_urls }] : []
+    }
+    if (name === 'remove_finished_workout') {
+      const id = req.postDataJSON().session_id
+      const index = posts.findIndex((row) => row.workout?.id === id)
+      if (index >= 0) posts.splice(index, 1)
+      return route.fulfill({ status: 204 })
+    }
     if (name === 'respond_workout_invite') { invited = true; body = 'dupla' }
+    if (name === 'send_workout_invite') return route.fulfill({ status: 204 })
+    if (name === 'post_collaborators') body = posts.flatMap((post) => teammates.map((person) => ({ post_id: post.id, user_id: person.id })))
     if (name === 'monthly_activity_summary') body = { workouts: 2, seconds: 4800, habits: 4, tasks: 3, volume: 1234, reps: 67 }
     if (name === 'posts') body = posts.filter((post) => url.searchParams.get('discoverable') !== 'eq.true' || post.discoverable)
     if (name === 'publish_post_with_audience') {
@@ -172,6 +190,12 @@ test('publishes a workout with its modality in the header from the fixed feed ac
   await expect(workout.getByLabel('Distância (km)')).toHaveCount(0)
   await workout.getByLabel('Legenda do treino').fill('Pedal da manhã')
   await attachPhoto(page, workout)
+  await expect(workout.getByText('1/3 fotos')).toBeVisible()
+  await attachPhoto(page, workout)
+  await expect(workout.getByText('2/3 fotos')).toBeVisible()
+  await attachPhoto(page, workout)
+  await expect(workout.getByText('3/3 fotos')).toBeVisible()
+  await expect(workout.getByRole('button', { name: 'Adicionar foto' })).toHaveCount(0)
   await workout.getByRole('combobox', { name: 'Quem pode ver?' }).selectOption('everyone')
   const publishing = page.waitForRequest((request) => request.url().includes('/rpc/publish_post_with_audience'))
   await workout.getByRole('button', { name: 'Publicar treino' }).click()
@@ -179,10 +203,24 @@ test('publishes a workout with its modality in the header from the fixed feed ac
   const activity = page.getByRole('listitem').filter({ hasText: 'Pedal da manhã' })
   await expect(activity).toContainText('Ciclismo')
   await expect(activity.getByRole('img', { name: 'Foto 1 da publicação' })).toBeVisible()
+  await activity.getByRole('button', { name: 'Alex e mais 3 pessoas' }).click()
+  const participants = page.getByRole('dialog', { name: 'Participantes do treino' })
+  await expect(participants.getByRole('link')).toHaveCount(4)
+  await expect(participants.getByRole('link', { name: /Marina/ })).toBeVisible()
+  await participants.getByRole('button', { name: 'Fechar' }).click()
   expect(await activity.getByText('Ciclismo', { exact: true }).evaluate((el) => el.getBoundingClientRect().top))
     .toBeLessThan(await activity.getByText('Pedal da manhã').evaluate((el) => el.getBoundingClientRect().top))
   await nav.getByRole('link', { name: 'Explorar' }).click()
   await expect(page.getByText('Pedal da manhã')).toBeVisible()
+  await activity.getByRole('button', { name: 'Ver treino completo: Ciclismo' }).click()
+  await expect(page).toHaveURL(/\/workouts\/view\//)
+  await page.getByRole('button', { name: 'Remover treino', exact: true }).click()
+  const removal = page.getByRole('dialog', { name: 'Remover este treino?' })
+  const request = page.waitForRequest('**/rpc/remove_finished_workout')
+  await removal.getByRole('button', { name: 'Remover treino' }).click()
+  expect((await request).postDataJSON()).toHaveProperty('session_id')
+  await expect(page).toHaveURL(/section=explore/)
+  await expect(activity).toHaveCount(0)
 })
 
 test('lists user-created challenges, supports joining and leaving, and creates one with a fixed action', async ({ page }) => {
@@ -193,6 +231,10 @@ test('lists user-created challenges, supports joining and leaving, and creates o
   await expect(challenge.getByText('2 participantes')).toBeVisible()
   await challenge.getByRole('button', { name: 'Sair do desafio' }).click()
   await expect(challenge.getByRole('button', { name: 'Entrar no desafio' })).toBeVisible()
+  await challenge.getByRole('link', { name: 'Treine durante 7 dias' }).click()
+  await expect(page).toHaveURL('/feed/challenges/' + challengeId)
+  await expect(page.getByRole('heading', { name: 'Treine durante 7 dias' })).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar' }).click()
 
   const create = page.getByRole('button', { name: 'Criar desafio' })
   expect(await create.evaluate((el) => getComputedStyle(el.parentElement).position)).toBe('fixed')
@@ -216,12 +258,15 @@ test('lists user-created challenges, supports joining and leaving, and creates o
   await expect(updated).toHaveCount(0)
 })
 
-test('opens an invitation from the notification center', async ({ page }) => {
+test('lists invitations and accepts from the bottom banner', async ({ page }) => {
   await page.getByRole('button', { name: 'Notificações (1 nova)' }).click()
   const notifications = page.getByRole('dialog', { name: 'Notificações' })
-  await expect(notifications.getByText('Convite para treinar: Corrida')).toBeVisible()
+  await notifications.getByRole('button', { name: 'Convites' }).click()
+  await expect(notifications.getByText(/convidou você para treinar junto/)).toBeVisible()
+  const banner = page.getByRole('region', { name: 'Convite para treino em conjunto' })
+  await expect(banner).toBeVisible()
   const request = page.waitForRequest('**/rpc/respond_workout_invite')
-  await notifications.getByRole('button', { name: 'Aceitar convite' }).click()
+  await banner.getByRole('button', { name: 'Aceitar convite' }).click()
   expect((await request).postDataJSON()).toMatchObject({ accept: true })
   await expect(page).toHaveURL('/workouts/active/dupla')
   await page.setViewportSize({ width: 320, height: 620 })
@@ -235,6 +280,16 @@ test('opens an invitation from the notification center', async ({ page }) => {
   expect(await invite.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
   await send.click()
   await expect(invite.getByRole('button', { name: 'Enviado' })).toBeDisabled()
+})
+
+test('expires a workout invitation while the app is open', async ({ page }) => {
+  const banner = page.getByRole('region', { name: 'Convite para treino em conjunto' })
+  await expect(banner).toBeVisible()
+  await page.clock.install()
+  await page.clock.fastForward(10_100)
+  await expect(banner).toHaveCount(0)
+  await page.getByRole('button', { name: 'Notificações (1 nova)' }).click()
+  await expect(page.getByText('Convite expirado')).toBeVisible()
 })
 
 test('shows the previous monthly summary on days one through three in São Paulo', async ({ page }) => {

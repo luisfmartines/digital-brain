@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Dumbbell, Search, UserPlus, UsersRound } from 'lucide-react'
+import { NotebookPen, Search, UserPlus, UsersRound } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../features/auth/useAuth'
 import { useFeed } from '../../features/social/queries'
@@ -53,7 +53,7 @@ export default function SocialFeed() {
           </>}
         </section>
         <div className={styles.floatingActions} role="group" aria-label="Ações do feed">
-          <button type="button" className={styles.floatButton} aria-label="Adicionar treino" title="Adicionar treino" onClick={openComposer}><Dumbbell size={24} /></button>
+          <button type="button" className={styles.floatButton} aria-label="Adicionar treino" title="Adicionar treino" onClick={openComposer}><NotebookPen size={24} /></button>
         </div>
         {section === 'explore' && <Link className={styles.textLink} to="/?tab=feed&section=communities"><UsersRound size={16} /> Encontrar comunidades</Link>}
         <Posts explore={section === 'explore'} />

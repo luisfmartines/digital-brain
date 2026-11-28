@@ -47,6 +47,8 @@ export const router = createRouter([
           { path: '/profile/media', element: <Pages.ProfileMediaPage /> },
           { path: '/profiles/:id/media', element: <Pages.ProfileMediaPage /> },
           { path: '/feed/posts/:id/comments', element: <Pages.PostCommentsPage /> },
+          { path: '/feed/posts/:id', element: <Pages.FeedPostPage /> },
+          { path: '/feed/challenges/:id', element: <Pages.ChallengePage /> },
           { path: '/feed/communities/new', element: <Pages.CommunityFormPage /> },
           { path: '/feed/communities/:id/edit', element: <Pages.CommunityFormPage /> },
           { path: '/feed/communities/:id', element: <Pages.CommunityPage /> },

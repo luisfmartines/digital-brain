@@ -50,7 +50,7 @@ export function RecurringForm({ onClose }: { onClose: () => void }) {
   </Dialog>
 }
 
-export default function RecurringTransactions() {
+export default function RecurringTransactions({ hidden }: { hidden: boolean }) {
   const query = useRecurringTransactions()
   const cancel = useCancelRecurring()
   const confirmation = useConfirmation()
@@ -61,7 +61,7 @@ export default function RecurringTransactions() {
     <ul className={styles.recurringList}>
       {query.data.map((rule) => <li key={rule.id}>
         <div><strong>{rule.description}</strong><small>{FREQUENCIES[rule.frequency]} · início em {parseDate(rule.starts_on).toLocaleDateString('pt-BR')}</small></div>
-        <strong>{rule.type === 'expense' ? '−' : '+'}{currency.format(Number(rule.amount))}</strong>
+        <strong>{hidden ? 'R$ ••••' : (rule.type === 'expense' ? '−' : '+') + currency.format(Number(rule.amount))}</strong>
         <button type="button" className={styles.chip} disabled={cancel.isPending}
           aria-label={'Cancelar recorrência de ' + rule.description}
           onClick={() => confirmation.ask({

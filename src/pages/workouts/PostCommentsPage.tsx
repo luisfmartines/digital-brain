@@ -73,7 +73,7 @@ export default function PostCommentsPage() {
                 <small>{new Date(post.created_at).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })}</small>
               </div>
             </div>
-            {post.workout && (!post.workout.category || post.workout.minutes > 0) &&
+            {post.workout &&
               <Link className={styles.contextWorkout} to={`/workouts/view/${post.workout.id}`}>{post.workout.name}<ChevronRight size={16} /></Link>}
             {post.caption && <p>{post.caption}</p>}
             {photos.length > 0 && <div className={base.postPhotos}>
