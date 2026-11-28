@@ -30,6 +30,14 @@ async function shareText(text: string, url?: string) {
   await Share.share({ title: 'Hebbian', message: url ? `${text} ${url}` : text })
 }
 
+async function shareImage(base64: string, filename: string) {
+  if (!/^hebbian-[a-z]+[.]png$/.test(filename) || !await isAvailableAsync()) throw new Error('Compartilhamento indisponível.')
+  const file = new File(Paths.cache, filename)
+  await file.create({ overwrite: true })
+  await file.write(base64, { encoding: 'base64' })
+  await shareAsync(file.uri, { mimeType: 'image/png', UTI: 'public.png' })
+}
+
 async function copyText(text: string) {
   await setStringAsync(text)
 }
@@ -177,6 +185,7 @@ export default function NativeApp() {
           openAuth={openAuth}
           openLink={openLink}
           shareText={shareText}
+          shareImage={shareImage}
           copyText={copyText}
           exportJson={exportJson}
           vibrate={vibrate}

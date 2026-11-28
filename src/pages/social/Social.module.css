@@ -13,7 +13,7 @@
 .floatingActions { position: fixed; z-index: 8; right: var(--fab-right); bottom: var(--fab-offset); display: flex; align-items: center; gap: 10px; }
 .floatButton {
   width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; border: 1px solid transparent;
-  background: var(--color-primary); color: var(--color-on-primary); box-shadow: 0 6px 18px #0004;
+  background: var(--color-primary); color: var(--color-on-primary);
   cursor: pointer; user-select: none; touch-action: manipulation;
 }
 .floatButton:hover { filter: brightness(.95); }
@@ -30,10 +30,17 @@ dialog.composer {
 .composeAuthor strong { overflow-wrap: anywhere; }
 .modalityTrigger { justify-self: start; display: flex; align-items: center; gap: 5px; padding: 0; min-height: 44px; border: 0; font: inherit; font-size: .875rem; font-weight: 800; color: var(--color-secondary); background: transparent; cursor: pointer; }
 .composeBody textarea { width: 100%; min-height: 80px; border: 0; padding: 8px 0; resize: vertical; background: transparent; color: var(--color-text); font: inherit; }
-.composeFooter { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px var(--page-gutter) calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border); background: var(--color-bg); }
-.audience { min-height: 44px; display: flex; align-items: center; gap: 6px; color: var(--color-text-muted); font-size: .78rem; font-weight: 700; }
+.composeFooter { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px var(--page-gutter) calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--color-border); background: var(--color-bg); }
+.audience { min-height: 44px; min-width: 0; display: grid; gap: 5px; color: var(--color-text-muted); font-size: .78rem; font-weight: 700; }
+@media (max-width: 420px) {
+  .composeFooter { grid-template-columns: minmax(0, 1fr); }
+  .audience select { width: 100%; }
+}
 .audience svg { flex: none; }
-.audience input { accent-color: var(--color-secondary); }
+.audience span { display: flex; align-items: center; gap: 5px; }
+.audience select, .durationField input { min-width: 0; max-width: 100%; padding: 7px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface-2); color: var(--color-text); }
+.durationField { display: grid; gap: 5px; font-size: .85rem; }
+.challengePhoto { display: block; width: min(100%, 160px); aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
 .primary, .secondary, .iconButton, .leave, .textLink {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;
   min-height: 44px; padding: 8px 12px; border-radius: 12px; border: 1px solid transparent;
@@ -106,6 +113,7 @@ dialog.composer {
 .challengeMeta { font-size: .75rem; color: var(--color-text-muted); }
 .challengeMeta span { display: inline-flex; gap: 4px; align-items: center; }
 .challenge small { color: var(--color-text-muted); }
+.challenge[data-featured] { border-color: var(--color-secondary); }
 .challenge progress { display: block; margin-top: 8px; width: 100%; accent-color: var(--color-secondary); }
 @media (max-width: 390px) { .chevron { display: none; } .communityCard { gap: 6px; padding: 7px; } .coverSmall { width: 35px; height: 35px; } }
 @media (max-width: 345px) { .fieldRow, .filters, .communityGrid { grid-template-columns: 1fr; } .composeFooter button { padding-inline: 8px; } }

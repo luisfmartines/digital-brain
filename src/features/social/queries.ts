@@ -63,7 +63,7 @@ export function useFollowToggle() {
 
 export function useSearchProfiles(q: string) {
   const { user } = useAuth()
-  const term = q.trim().toLowerCase().replace(/^@/, '')
+  const term = q.trim().normalize('NFC').toLocaleLowerCase('pt-BR').replace(/^@/, '')
   return useQuery({
     queryKey: ['social', 'search', term],
     enabled: !!user && term.length >= 2,
@@ -119,6 +119,7 @@ export interface FeedComment {
   parent_id?: string | null; likes?: number; liked?: boolean
 }
 export interface FeedPost {
+  collaborators?: Profile[]
   id: string; created_at: string; photo_url: string | null; caption: string | null; author?: Profile
   photo_urls?: string[]
   workout: {
@@ -150,9 +151,10 @@ async function loadFeedPosts(viewer: string, { authorId, postId, scope }: { auth
     .select(postId ? commentColumns + ', parent_id, like_summary:post_comment_likes(count), my_like:post_comment_likes(user_id)' : commentColumns)
     .in('post_id', ids).order('created_at').order('id')
   if (postId) commentsQuery.eq('my_like.user_id', viewer)
-  const [likes, comments] = await Promise.all([
+  const [likes, comments, collaborators] = await Promise.all([
     supabase.from('post_likes').select('post_id, user_id').in('post_id', ids),
     commentsQuery,
+    supabase.rpc('post_collaborators', { post_ids: ids }),
   ])
   if (postId && comments.error) throw comments.error
   const likeRows = (likes.data ?? []) as { post_id: string; user_id: string }[]
@@ -160,7 +162,10 @@ async function loadFeedPosts(viewer: string, { authorId, postId, scope }: { auth
     post_id: string; like_summary?: { count: number }[]; my_like?: { user_id: string }[]
   })[]
 
-  const people = await profilesByIds([...new Set([...posts.map((p) => p.user_id), ...commentRows.map((c) => c.user_id)])])
+  const collaborationRows = (collaborators.data ?? []) as { post_id: string; user_id: string }[]
+  const people = await profilesByIds([...new Set([
+    ...posts.map((p) => p.user_id), ...commentRows.map((c) => c.user_id), ...collaborationRows.map((c) => c.user_id),
+  ])])
 
   return posts.map((p): FeedPost => {
     const w = p.workout
@@ -176,6 +181,7 @@ async function loadFeedPosts(viewer: string, { authorId, postId, scope }: { auth
       photo_urls: p.photo_urls,
       caption: p.caption,
       author: people.get(p.user_id),
+      collaborators: collaborationRows.filter((row) => row.post_id === p.id).flatMap((row) => people.get(row.user_id) ?? []),
       workout: w
         ? {
             id: w.id, name: w.name, volume: volumeOf(w.workout_sets), top,

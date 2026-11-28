@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react'
 import { useDevice } from '../../expo/device'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, ChevronDown, Clock, FastForward, Flag, Hourglass, Maximize2, MoreVertical, Pause, Pencil, Play, Plus, Trash2, Vibrate, Volume2, VolumeX, X } from 'lucide-react'
+import InviteWorkout from './InviteWorkout'
 import Splash from '../../components/layout/Splash'
 import Avatar from '../../components/ui/Avatar'
 import ChoiceField from '../../components/ui/ChoiceField'
@@ -431,6 +432,7 @@ function ActiveWorkoutSession({ id }: { id: string }) {
             <div><span className={styles.cap}>ACTIVE SESSION</span><h2>{session.name}</h2></div>
           </div>
           <div className={styles.sessionBtns}>
+            <InviteWorkout workoutId={id} disabled={busy} />
             <button type="button" className={styles.pauseBtn} disabled={busy || actions.pause.isPending} onClick={() => actions.pause.mutate(session)} aria-label={session.paused_at ? 'Resume' : 'Pause'}>
               {session.paused_at ? <Play size={15} /> : <Pause size={15} />}
             </button>
@@ -458,7 +460,7 @@ function ActiveWorkoutSession({ id }: { id: string }) {
             <section key={key} className={styles.exCard}>
               <div className={styles.exHead}>
                 <ActiveExerciseThumbnail exercise={g.exercise} />
-                <button type="button" className={styles.exerciseToggle} aria-expanded={isOpen} onClick={() => setOpen((o) => ({ ...o, [key]: !isOpen }))}>
+                <button type="button" className={styles.exerciseToggle} aria-expanded={isOpen} onClick={() => { setMenuEx(null); setOpen((o) => ({ ...o, [key]: !isOpen })) }}>
                   <div className={styles.rText}>
                     <div className={styles.tagRow}>
                       <span className={styles.muscleTag}>{muscleLabel(g.exercise.muscle_group).toUpperCase()}</span>
@@ -469,10 +471,18 @@ function ActiveWorkoutSession({ id }: { id: string }) {
                   </div>
                 </button>
                 <div className={styles.menuWrap}>
-                  <button type="button" className={styles.plainBtn} onClick={() => setMenuEx(menuEx === key ? null : key)} aria-label="Opções do exercício" aria-expanded={menuEx === key} disabled={busy}>
-                    {isOpen ? <MoreVertical size={16} /> : <ChevronDown size={16} />}
-                  </button>
-                  {menuEx === key && (
+                  {isOpen ? (
+                    <button type="button" className={styles.plainBtn} aria-label="Opções do exercício"
+                      aria-expanded={menuEx === key} disabled={busy} onClick={() => setMenuEx(menuEx === key ? null : key)}>
+                      <MoreVertical size={16} />
+                    </button>
+                  ) : (
+                    <button type="button" className={styles.plainBtn} aria-label="Expandir exercício" aria-expanded={false}
+                      onClick={() => { setMenuEx(null); setOpen((state) => ({ ...state, [key]: true })) }}>
+                      <ChevronDown size={16} />
+                    </button>
+                  )}
+                  {isOpen && menuEx === key && (
                     <div className={styles.menu}>
                       <button type="button" disabled={busy} onClick={() => { setMenuEx(null); setPickerError(''); setPicker(g) }}>Substituir exercício</button>
                       <button type="button" disabled={busy} onClick={() => { setMenuEx(null); actions.removeExercise.mutate({ exerciseId: g.exercise.id, order: g.order }) }}>Remover exercício</button>

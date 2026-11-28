@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { AlarmClock, CalendarDays, ChevronLeft, ChevronRight, Link2 } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { CalendarPlus as LaunchIcon } from 'lucide-react'
 import FloatingAction from '../../components/ui/FloatingAction'
 import { useConnectGoogle, useGoogleCalendars, useGoogleConnection, useGoogleEvents } from '../../features/calendar/google'
 import type { AgendaItem } from '../../features/calendar/agenda'
@@ -226,7 +227,7 @@ export default function CalendarPage() {
           </section>
         )
       )}
-      <FloatingAction to={`/calendar/new?date=${selectedKey}`} state={{ returnTo }} label="Novo evento" />
+      <FloatingAction icon={LaunchIcon} to={`/calendar/new?date=${selectedKey}`} state={{ returnTo }} label="Novo evento" />
     </div>
   )
 }

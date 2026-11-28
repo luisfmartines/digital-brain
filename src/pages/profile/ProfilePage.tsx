@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import ShareActivity from '../../components/ui/ShareActivity'
 import Connections from './Connections'
 import { useProfileActivity, useProfileSharing } from '../../features/social/sharedProfile'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -48,7 +49,7 @@ export default function ProfilePage() {
   const [editing, setEditing] = useState(false)
   const [signOutError, setSignOutError] = useState(false)
   const update = useMutation({
-    mutationFn: async (changes: { theme: 'light' | 'dark' } | { display_name: string; bio: string | null }) => {
+    mutationFn: async (changes: { theme: 'light' | 'dark' } | { display_name: string; bio: string | null } | { enabled_modules: string[] }) => {
       if (!profile) throw new Error('Perfil indisponível.')
       const { error } = await supabase.from('profiles').update(changes)
         .eq('id', profile.id).select('id').single()
@@ -66,7 +67,8 @@ export default function ProfilePage() {
 
   const level = levelInfo(profile.xp, profile.level)
   const theme = profile.theme === 'light' ? 'light' : 'dark'
-  const activeModules = MODULES.filter(({ id }) => profile.enabled_modules?.includes(id))
+  const activeModules: string[] = update.isPending && update.variables && 'enabled_modules' in update.variables
+    ? update.variables.enabled_modules : profile.enabled_modules ?? []
 
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -108,6 +110,10 @@ export default function ProfilePage() {
           {!editing && <button type="button" className={styles.button} onClick={() => { update.reset(); setEditing(true) }}><Pencil size={14} /> Editar</button>}
         </div>
         <ProfileCounts activity={activity.data} profilePath="/profile" />
+        <ShareActivity label="Compartilhar perfil" card={{ kind: 'profile', title: profile.display_name || 'Meu perfil',
+          subtitle: profile.username ? '@' + profile.username : undefined, highlight: 'Nível ' + level.level,
+          highlightLabel: level.rank, metrics: activity.data?.streak != null ? [{ label: 'Streak somado', value: String(activity.data.streak) }] : [],
+        }} />
         <PhotoPicker title="Foto do perfil" accept="image/jpeg,image/png,image/webp" camera="user" onPhoto={(file) => {
           const message = validateAvatarFile(file)
           setPhotoError(message)
@@ -157,10 +163,16 @@ export default function ProfilePage() {
         <progress className={styles.progress} value={level.pct} max={100} aria-label="Progresso para o próximo nível" />
       </section>
 
-      <section className={styles.card}>
+      <section className={styles.card} id="modules">
         <h2><Brain size={17} /> Módulos ativos</h2>
         <ul className={styles.modules}>
-          {activeModules.map(({ id, title, icon: Icon }) => <li key={id}><Icon size={15} />{title}</li>)}
+          {MODULES.map(({ id, title, icon: Icon }) => <li key={id}>
+            <label className={styles.moduleToggle}>
+              <input type="checkbox" checked={activeModules.includes(id)} disabled={update.isPending}
+                onChange={(event) => update.mutate({ enabled_modules: event.target.checked ? [...activeModules, id] : activeModules.filter((module) => module !== id) })} />
+              <Icon size={15} />{title}
+            </label>
+          </li>)}
         </ul>
         {!activeModules.length && <small>Nenhum módulo ativo.</small>}
       </section>

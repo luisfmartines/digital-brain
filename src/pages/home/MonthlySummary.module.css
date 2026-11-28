@@ -1,0 +1,10 @@
+.page { display: grid; gap: 16px; }
+.heading { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: end; }
+.heading h1 { margin: 0; font-size: 1.4rem; }
+.heading label { display: flex; align-items: center; gap: 6px; color: var(--color-text-muted); font-size: .83rem; }
+.heading input { font: inherit; min-height: 38px; border: 1px solid var(--color-border); border-radius: 8px; padding: 5px; color: var(--color-text); background: var(--color-surface); }
+.metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.metrics > div { display: grid; gap: 7px; padding: var(--card-padding); border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.metrics svg { color: var(--color-secondary); }
+.metrics dt { font-size: .83rem; color: var(--color-text-muted); }
+.metrics dd { margin: 0; font: 750 clamp(1.05rem, 4vw, 1.45rem) var(--font-heading); }

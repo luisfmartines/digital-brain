@@ -65,8 +65,10 @@ export default function AppShell() {
   useEnsureWaterHabit() // o hábito de água já vem pronto
 
   const modules: string[] = profile?.enabled_modules ?? []
-  const isFeed = pathname === '/' && new URLSearchParams(search).get('tab') === 'feed'
-  const showAi = modules.includes('assistant') && pathname === '/' && !isFeed
+  const homeTab = pathname === '/' ? new URLSearchParams(search).get('tab') : null
+  const isFeed = homeTab === 'feed'
+  const isMonthly = homeTab === 'monthly'
+  const showAi = modules.includes('assistant') && pathname === '/' && !isFeed && !isMonthly
   const showWorkout =
     modules.includes('workouts') && !pathname.startsWith('/workouts') && (ALWAYS_SHOW_WORKOUT_FAB || !!active)
   const fabCount = Number(showAi) + Number(showWorkout)
@@ -74,7 +76,7 @@ export default function AppShell() {
   return (
     <div className={styles.shell}>
       <div className={styles.frame}>
-        <AppHeader title={isFeed ? 'Feed' : PAGE_TITLES[pathname] ?? 'Perfil'} />
+        <AppHeader title={isFeed ? 'Feed' : isMonthly ? 'Resumo mensal' : PAGE_TITLES[pathname] ?? 'Perfil'} />
         <main className={`${styles.content} ${fabCount === 1 ? styles.contentFab : ''} ${fabCount === 2 ? styles.contentFab2 : ''}`}>
           <CalendarConnectionNotice />
           <Outlet />

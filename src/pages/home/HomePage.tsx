@@ -9,6 +9,8 @@ import {
   useMonthFinance, useTasksSummary, useTodayHabits, useToggleHabit, useWorkoutsToday,
 } from '../../features/home/queries'
 import { WATER_STEP, litersLabel, useAddWater, useWater } from '../../features/water/queries'
+import ShareActivity from '../../components/ui/ShareActivity'
+import MonthlySummary from './MonthlySummary'
 import SocialFeed from '../social/SocialFeed'
 import { useLastPerformed, useRoutines, useStartWorkout } from '../../features/workouts/queries'
 import { estimateMinutes, muscleLabel } from '../../features/workouts/utils'
@@ -41,7 +43,7 @@ function Overview() {
   const tasks = useTasksSummary()
   const habits = useTodayHabits()
   const toggle = useToggleHabit()
-  const finance = useMonthFinance()
+  const finance = useMonthFinance(profile?.enabled_modules?.includes('finance') === true && !profile.hide_finances)
   const water = useWater()
   const addWater = useAddWater()
   const workoutsToday = useWorkoutsToday().data ?? 0
@@ -134,6 +136,12 @@ function Overview() {
 
       <div className={styles.sectionRow}>
         <h2>Resumo do dia</h2>
+        <ShareActivity label="Compartilhar meu dia" card={{ kind: 'day', title: 'Meu progresso', subtitle: dateLabel,
+          highlight: overall + '%', highlightLabel: 'concluído hoje', metrics: rows.map((row) => ({ label: row.label, value: row.text })),
+          completed: [
+            ...(has('habits') ? habitList.filter((habit) => habit.done).map((habit) => habit.name) : []),
+            ...(has('tasks') ? (tasks.data?.completedTitles ?? []) : []),
+          ] }} />
       </div>
 
       {has('tasks') && (
@@ -187,7 +195,7 @@ function Overview() {
           <div className={styles.cardHead}>
             <span className={styles.iconBox}><Dumbbell size={18} /></span>
             <div className={styles.titleBox}>
-              <span className={styles.cap}>Treino sugerido</span>
+              <span className={styles.cap}>{workoutsToday > 0 && ready ? 'Próximo treino' : 'Treino sugerido'}</span>
               <strong>{ready?.name ?? 'Nenhuma rotina ainda'}</strong>
             </div>
             <button type="button" className={styles.start} onClick={startReady} disabled={startWorkout.isPending}><Play size={11} /> {ready ? 'Iniciar' : 'Criar'}</button>
@@ -199,7 +207,7 @@ function Overview() {
         </section>
       )}
 
-      {has('finance') && (
+      {has('finance') && !profile?.hide_finances && (
         <section className={styles.card}>
           <div className={`${styles.cardHead} ${styles.financeHead}`}>
             <span className={styles.iconBox}><Wallet size={18} /></span>
@@ -230,12 +238,12 @@ function Overview() {
 
 export default function HomePage() {
   const [params, setParams] = useSearchParams()
-  const tab = params.get('tab') === 'feed' ? 'feed' : 'home'
+  const tab = params.get('tab') === 'feed' ? 'feed' : params.get('tab') === 'monthly' ? 'monthly' : 'home'
 
   return (
     <div className={styles.page}>
       <div className={styles.tabs} role="tablist">
-        {(['home', 'feed'] as const).map((t) => (
+        {(['home', 'feed', 'monthly'] as const).map((t) => (
           <button
             key={t}
             type="button"
@@ -244,11 +252,11 @@ export default function HomePage() {
             className={tab === t ? styles.tabOn : styles.tab}
             onClick={() => setParams(t === 'home' ? {} : { tab: t }, { replace: true })}
           >
-            {t === 'home' ? 'Início' : 'Feed'}
+            {t === 'home' ? 'Início' : t === 'feed' ? 'Feed' : 'Resumo mensal'}
           </button>
         ))}
       </div>
-      {tab === 'feed' ? <SocialFeed /> : <Overview />}
+      {tab === 'feed' ? <SocialFeed /> : tab === 'monthly' ? <MonthlySummary /> : <Overview />}
     </div>
   )
 }

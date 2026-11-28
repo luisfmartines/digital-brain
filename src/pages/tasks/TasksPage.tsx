@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlignLeft, Bell, Calendar, Check, CheckCircle2, ChevronDown, Clock, MoreVertical, Zap } from 'lucide-react'
+import { ListPlus as LaunchIcon } from 'lucide-react'
 import FloatingAction from '../../components/ui/FloatingAction'
 import { useDeleteTask, useTasks, useToggleTask, type Task } from '../../features/tasks/queries'
 import { TASK_CATEGORIES, type TaskCategory } from '../../../supabase/functions/_shared/planningCategories'
@@ -171,7 +172,7 @@ export default function TasksPage() {
           )}
         </>
       )}
-      <FloatingAction to="/tasks/new" label="Nova tarefa" />
+      <FloatingAction icon={LaunchIcon} to="/tasks/new" label="Nova tarefa" />
     </div>
   )
 }

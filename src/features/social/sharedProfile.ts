@@ -8,6 +8,7 @@ export interface ProfileRoutine {
 }
 
 export interface ProfileActivity {
+  streak?: number
   workoutCount: number | null; followers: number; following: number
   weekVolume?: { date: string; seconds?: number }[]
   photos: { url: string; name: string; at: string }[]

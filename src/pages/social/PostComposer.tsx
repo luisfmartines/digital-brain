@@ -4,7 +4,7 @@ import Dialog from '../../components/ui/Dialog'
 import ActivityPicker from '../../components/ui/ActivityPicker'
 import Avatar from '../../components/ui/Avatar'
 import { useProfile } from '../../features/profile/useProfile'
-import { MAX_PHOTOS, usePublishPost } from '../../features/social/publishing'
+import { MAX_PHOTOS, usePublishPost, type PostAudience } from '../../features/social/publishing'
 import type { ActivityCategory } from '../../features/workouts/activities'
 import { AddSocialPhoto, PhotoPreview } from './SocialPhotos'
 import styles from './Social.module.css'
@@ -17,7 +17,8 @@ export default function PostComposer({ onClose, onPublished }: {
   const [caption, setCaption] = useState('')
   const [category, setCategory] = useState<ActivityCategory>('Musculação')
   const [choosing, setChoosing] = useState(false)
-  const [discoverable, setDiscoverable] = useState(false)
+  const [audience, setAudience] = useState<PostAudience>('friends')
+  const [minutes, setMinutes] = useState('')
   const [photos, setPhotos] = useState<{ id: string; file: File }[]>([])
   const [picking, setPicking] = useState(false)
   const publish = usePublishPost()
@@ -27,7 +28,7 @@ export default function PostComposer({ onClose, onPublished }: {
     event.preventDefault()
     if (busy) return
     publish.mutate({
-      id, caption: caption.trim(), discoverable, photos: photos.map(({ file }) => file),
+      id, caption: caption.trim(), audience, minutes: minutes ? Number(minutes) : undefined, photos: photos.map(({ file }) => file),
       category,
     }, { onSuccess: onPublished })
   }
@@ -45,6 +46,9 @@ export default function PostComposer({ onClose, onPublished }: {
           </div>
           <textarea aria-label="Legenda do treino" placeholder="O que você fez hoje?"
             rows={4} maxLength={1500} value={caption} onChange={(e) => setCaption(e.target.value)} />
+          <label className={styles.durationField}>Duração em minutos (opcional)
+            <input type="number" min={1} max={1440} step={1} value={minutes} onChange={(event) => setMinutes(event.target.value)} />
+          </label>
           {photos.length > 0 && <div className={styles.previews}>{photos.map(({ id, file }, i) =>
             <PhotoPreview key={id} file={file} alt={'Foto ' + (i + 1)} disabled={busy}
               onRemove={() => setPhotos((current) => current.filter((photo) => photo.id !== id))} />)}
@@ -58,8 +62,12 @@ export default function PostComposer({ onClose, onPublished }: {
         </fieldset>
         <footer className={styles.composeFooter}>
           <label className={styles.audience}>
-            <input type="checkbox" checked={discoverable} disabled={busy} onChange={(e) => setDiscoverable(e.target.checked)} />
-            <Globe2 size={17} /> Mostrar em Explorar
+            <span><Globe2 size={17} /> Quem pode ver?</span>
+            <select value={audience} disabled={busy} onChange={(e) => setAudience(e.target.value as PostAudience)}>
+              <option value="everyone">Postar para todos</option>
+              <option value="club_friends">Somente clube e amigos</option>
+              <option value="friends">Somente amigos</option>
+            </select>
           </label>
           <button className={styles.primary} type="submit" disabled={busy}>
             <Send size={17} /> {publish.isPending ? 'Publicando…' : 'Publicar treino'}

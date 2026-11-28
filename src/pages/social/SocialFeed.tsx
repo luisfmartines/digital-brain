@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Dumbbell, Plus, Search, UserPlus, UsersRound } from 'lucide-react'
+import { Dumbbell, Search, UserPlus, UsersRound } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../features/auth/useAuth'
 import { useFeed } from '../../features/social/queries'
@@ -61,7 +61,7 @@ export default function SocialFeed() {
       {section === 'communities' && <>
         <CommunitiesView />
         <div className={styles.floatingActions}>
-          <Link to="/feed/communities/new" className={styles.floatButton} aria-label="Criar comunidade" title="Criar comunidade" draggable={false}><Plus size={26} /></Link>
+          <Link to="/feed/communities/new" className={styles.floatButton} aria-label="Criar comunidade" title="Criar comunidade" draggable={false}><UsersRound size={26} /></Link>
         </div>
       </>}
       {section === 'challenges' && <ChallengesView />}

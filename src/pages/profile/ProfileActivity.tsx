@@ -15,6 +15,7 @@ import styles from './Profile.module.css'
 const dateLabel = (value: string) => new Date(value.length === 10 ? value + 'T12:00:00' : value)
   .toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
 const duration = (seconds: number) => {
+  if (seconds > 0 && seconds < 60) return '< 1 min'
   const minutes = Math.floor(seconds / 60)
   const hours = Math.floor(minutes / 60)
   return hours ? hours + ' h ' + minutes % 60 + ' min' : minutes + ' min'
@@ -48,6 +49,7 @@ export function ProfilePhotos({ id, own = false }: { id?: string; own?: boolean 
 export function ProfileCounts({ activity, profilePath }: { activity?: ProfileActivity; profilePath: string }) {
   if (!activity) return null
   const counts = [
+    { label: 'Streak somado', value: activity?.streak, to: undefined },
     { label: 'Treinos', value: activity.workoutCount },
     { label: 'Seguidores', value: activity.followers, to: profilePath + '/followers' },
     { label: 'Seguindo', value: activity.following, to: profilePath + '/following' },

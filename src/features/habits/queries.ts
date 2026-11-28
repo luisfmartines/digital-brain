@@ -42,6 +42,7 @@ export function useHabitsData() {
 export function useInvalidateHabits() {
   const queryClient = useQueryClient()
   return () => {
+    void queryClient.invalidateQueries({ queryKey: ['monthly-activity'] })
     queryClient.invalidateQueries({ queryKey: ['habits'] })
     queryClient.invalidateQueries({ queryKey: ['home', 'habits'] })
     void queryClient.invalidateQueries({ queryKey: ['social', 'feed'] })

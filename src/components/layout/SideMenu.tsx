@@ -11,6 +11,7 @@ export default function SideMenu({ onClose }: { onClose: () => void }) {
   const modules = profile?.enabled_modules ?? []
   const main = mainNavigation(modules)
   const links = [
+    { to: '/?tab=monthly', label: 'Resumo mensal', icon: ChartNoAxesColumnIncreasing },
     { to: '/?tab=feed', label: 'Feed', icon: Newspaper },
     { to: '/?tab=feed&section=communities', label: 'Comunidades', icon: UsersRound },
     { to: '/?tab=feed&section=challenges', label: 'Desafios', icon: Trophy },

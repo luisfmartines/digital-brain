@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { Activity, Bike, Dumbbell, Flame, Footprints, Gauge, PersonStanding, Repeat2, Search, Swords, Timer, Trophy, Waves, Zap, type LucideIcon } from 'lucide-react'
+import { Activity, Bike, LayoutGrid, Dumbbell, Flame, Footprints, Gauge, PersonStanding, Repeat2, Search, Swords, Timer, Trophy, Waves, Zap, type LucideIcon } from 'lucide-react'
 import Dialog from './Dialog'
 import { ACTIVITIES, type ActivityCategory } from '../../features/workouts/activities'
 import styles from './ActivityPicker.module.css'
@@ -16,17 +16,20 @@ const presentation: Partial<Record<ActivityCategory, [LucideIcon, string]>> = {
 
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('pt-BR').trim()
 
-export default function ActivityPicker({ value, onSelect, onClose }: {
-  value: ActivityCategory; onSelect: (category: ActivityCategory) => void; onClose: () => void
+export default function ActivityPicker({ value, onSelect, onClose, onClear, title = 'Modalidades' }: {
+  value: ActivityCategory | ''; onSelect: (category: ActivityCategory) => void; onClose: () => void; onClear?: () => void; title?: string
 }) {
   const [search, setSearch] = useState('')
   const match = normalize(search)
   const options = ACTIVITIES.filter((category) => normalize(category).includes(match))
 
   return (
-    <Dialog title="Modalidades" onClose={onClose} className={styles.screen}>
+    <Dialog title={title} onClose={onClose} className={styles.screen}>
       <label className={styles.search}><Search size={17} /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Buscar modalidade" placeholder="Buscar por nome" /></label>
-      {options.length ? <div className={styles.grid}>
+      {options.length || (onClear && !match) ? <div className={styles.grid}>
+        {onClear && !match && <button type="button" aria-pressed={value === ''} onClick={onClear}>
+          <span style={{ '--activity-tone': '#a4bc75' } as CSSProperties}><LayoutGrid size={25} aria-hidden="true" /></span>Todas as modalidades
+        </button>}
         {options.map((category) => {
           const [Icon, color] = presentation[category] ?? [Activity, '#a4bc75']
           return <button key={category} type="button" aria-pressed={category === value} onClick={() => onSelect(category)}>

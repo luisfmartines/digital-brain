@@ -3,6 +3,7 @@ import { Menu, UserPlus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import Avatar from '../ui/Avatar'
 import { useProfile } from '../../features/profile/useProfile'
+import NotificationButton from './NotificationButton'
 import SideMenu from './SideMenu'
 import styles from './AppHeader.module.css'
 
@@ -23,6 +24,7 @@ export default function AppHeader({ title }: { title: string }) {
         <button type="button" className={styles.iconBtn} onClick={() => navigate('/friends/add')} aria-label="Adicionar amigos">
           <UserPlus size={20} />
         </button>
+        <NotificationButton />
         <button type="button" className={styles.avatarBtn} onClick={() => navigate('/profile')} aria-label="Perfil">
           <Avatar url={profile?.avatar_url} name={profile?.display_name} size={34} ring />
         </button>

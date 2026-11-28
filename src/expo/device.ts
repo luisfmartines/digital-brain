@@ -16,6 +16,7 @@ interface DeviceActions {
   openAuth: (url: string, redirect: string) => Promise<string | null>
   openLink: (url: string) => Promise<void>
   shareText: (text: string, url?: string) => Promise<void>
+  shareImage: (base64: string, filename: string) => Promise<void>
   copyText: (text: string) => Promise<void>
   exportJson: (year: number, json: string) => Promise<void>
   vibrate: () => Promise<void>

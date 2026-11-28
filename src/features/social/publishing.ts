@@ -47,11 +47,23 @@ export async function withSocialPhotos<T>(
   return { data: result.data, cleanUp }
 }
 
+export async function removeSocialPhotos(userId: string, draftId: string, urls: string[]) {
+  const bucket = supabase.storage.from('post-media')
+  const prefix = userId + '/' + draftId + '-'
+  const base = bucket.getPublicUrl(prefix).data.publicUrl
+  const paths = urls.filter((url) => url.startsWith(base) && /^[a-f0-9-]{36}[.]jpg$/i.test(url.slice(base.length)))
+    .map((url) => prefix + url.slice(base.length))
+  if (paths.length) await bucket.remove(paths).catch(() => undefined)
+}
+
+export type PostAudience = 'everyone' | 'club_friends' | 'friends'
+
 interface PublishInput {
   id: string
   caption: string
   photos: File[]
-  discoverable: boolean
+  audience: PostAudience
+  minutes?: number
   category?: ActivityCategory
 }
 
@@ -59,12 +71,12 @@ export function usePublishPost() {
   const { user } = useAuth()
   const cache = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, caption, photos, discoverable, category }: PublishInput) => {
+    mutationFn: async ({ id, caption, photos, audience, category, minutes }: PublishInput) => {
       if (!user) throw new Error('Entre novamente para publicar.')
       const { data, cleanUp } = await withSocialPhotos(user.id, id, photos, async (urls) =>
-        await supabase.rpc('publish_social_post', {
-          draft_id: id, post_caption: caption, selected_photos: urls, explore: discoverable,
-          activity_category: category ?? null, activity_name: null, activity_minutes: null, activity_distance: null,
+        await supabase.rpc('publish_post_with_audience', {
+          draft_id: id, post_caption: caption, selected_photos: urls, post_audience: audience,
+          activity_category: category ?? null, activity_name: null, activity_minutes: minutes ?? null, activity_distance: null,
         }))
       if (Array.isArray(data)) await cleanUp(data)
     },
@@ -73,6 +85,7 @@ export function usePublishPost() {
       cache.invalidateQueries({ queryKey: ['workouts'] }),
       cache.invalidateQueries({ queryKey: ['profile'] }),
       cache.invalidateQueries({ queryKey: ['home'] }),
+      cache.invalidateQueries({ queryKey: ['monthly-activity'] }),
     ]),
   })
 }

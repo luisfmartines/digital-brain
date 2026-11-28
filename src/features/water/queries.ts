@@ -74,6 +74,7 @@ export async function toggleWaterHabit(habitId: string, date: string, done: bool
 function useInvalidateWater() {
   const qc = useQueryClient()
   return () => {
+    void qc.invalidateQueries({ queryKey: ['monthly-activity'] })
     qc.invalidateQueries({ queryKey: ['home', 'water'] })
     void qc.invalidateQueries({ queryKey: ['profile'] })
     void qc.invalidateQueries({ queryKey: ['social', 'feed'] })

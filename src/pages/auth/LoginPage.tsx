@@ -13,7 +13,7 @@ import styles from './LoginPage.module.css'
 type Mode = 'login' | 'signup'
 
 const EMAIL_RE = /^\S+@\S+\.\S+$/
-const USERNAME_RE = /^[a-z0-9._]{3,20}$/
+const USERNAME_RE = /^[a-z0-9._àáâãäçèéêëìíîïñòóôõöùúûüýÿ]{3,20}$/
 
 function GoogleG() {
   return (
@@ -30,7 +30,8 @@ export default function LoginPage() {
   const device = useDevice()
   const [mode, setMode] = useState<Mode>('login')
   const [name, setName] = useState('')
-  const [username, setUsername] = useState('')
+  const [usernameInput, setUsernameInput] = useState('')
+  const username = usernameInput.normalize('NFC').toLocaleLowerCase('pt-BR')
   const [availability, setAvailability] = useState<{ name: string; ok: boolean } | null>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -185,7 +186,7 @@ export default function LoginPage() {
                   <label htmlFor="username">Usuário</label>
                   <span className={userStatus === 'taken' ? styles.bad : styles.hint}>
                     {userStatus === 'taken' && 'Já está em uso'}
-                    {userStatus === 'invalid' && '3–20 caracteres: a-z, 0-9, . _'}
+                    {userStatus === 'invalid' && '3–20 caracteres. Use letras, números, ponto ou _.'}
                     {userStatus === 'checking' && 'Verificando…'}
                     {userStatus === 'available' && 'Disponível'}
                     {userStatus === 'idle' && 'Seu @usuário'}
@@ -196,8 +197,8 @@ export default function LoginPage() {
                   <input
                     id="username"
                     className={styles.input}
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9._]/g, '').slice(0, 20))}
+                    value={usernameInput}
+                    onChange={(e) => setUsernameInput(e.target.value)}
                     required
                     autoComplete="off"
                     autoCapitalize="none"

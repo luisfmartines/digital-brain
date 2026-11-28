@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BrainCircuit, Clock, MoreHorizontal, Pencil, Play, PlayCircle, Timer, TrendingUp } from 'lucide-react'
+import { Dumbbell as LaunchIcon } from 'lucide-react'
+import { useWorkoutsToday } from '../../features/home/queries'
 import FloatingAction from '../../components/ui/FloatingAction'
 import ActionSheet from '../../components/ui/ActionSheet'
 import { useConfirmation } from '../../components/ui/useConfirmation'
@@ -25,6 +27,8 @@ export default function TrainingView() {
   const [creating, setCreating] = useState(false)
 
   const go = (routine?: Routine) => start.mutate(routine, { onSuccess: (id) => navigate(`/workouts/active/${id}`) })
+  const hasTrainedToday = (useWorkoutsToday().data ?? 0) > 0
+  const featuredTitle = hasTrainedToday ? 'Próximo treino' : 'Treino de hoje'
   const ready = routines.reduce<Routine | undefined>((oldest, routine) =>
     !oldest || (last[routine.id] ?? '') < (last[oldest.id] ?? '') ? routine : oldest, undefined)
   const todayExercises = ready?.routine_exercises ?? []
@@ -52,9 +56,9 @@ export default function TrainingView() {
       {routineList.isSuccess && routines.length === 0 && <p className={styles.empty}>Crie uma rotina para salvar os exercícios que você costuma fazer.</p>}
 
       {ready && (
-        <section className={styles.featured} aria-label="Treino de hoje">
+        <section className={styles.featured} aria-label={featuredTitle}>
           <div className={styles.rowBetween}>
-            <span className={styles.readyPill}><PlayCircle size={15} /> Treino de hoje</span>
+            <span className={styles.readyPill}><PlayCircle size={15} /> {featuredTitle}</span>
             <span className={styles.est}><Clock size={13} /> ~{estimateMinutes(todayExercises)} min</span>
           </div>
           <h2><Link className={styles.featuredPreview} to={`/workouts/routines/${ready.id}`}
@@ -142,7 +146,7 @@ export default function TrainingView() {
         <Link to="/workouts/stats?tab=charts" className={styles.routineAction}><TrendingUp size={15} /> Estatísticas</Link>
       </div>
 
-      <FloatingAction label="Criar rotina" onClick={() => setCreating(true)} />
+      <FloatingAction icon={LaunchIcon} label="Criar rotina" onClick={() => setCreating(true)} />
       {creating && <ActionSheet title="Nova rotina" onClose={() => setCreating(false)}>
         <Link to="/workouts/routines/new"><Pencil size={21} /><span><strong>Montar minha rotina</strong><small>Escolha os exercícios e as séries.</small></span></Link>
         <Link to="/assistant" state={{ prompt: 'Quero montar uma rotina de treino. Antes de criar, pergunte meu objetivo, experiência e quantos dias posso treinar.' }}>

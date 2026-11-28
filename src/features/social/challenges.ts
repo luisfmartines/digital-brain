@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
+import { withSocialPhotos, removeSocialPhotos } from './publishing'
 import { useAuth } from '../auth/useAuth'
 
 export interface Challenge {
@@ -14,19 +15,20 @@ export interface Challenge {
   joined: boolean
   is_creator: boolean
   closed: boolean
+  photo_urls?: string[]
 }
 
 const PAGE_SIZE = 20
 const KEY = ['social', 'challenges']
 
-export function useChallenges() {
+export function useChallenges(featuredId?: string) {
   const { user } = useAuth()
   return useInfiniteQuery({
-    queryKey: [...KEY, user?.id],
+    queryKey: [...KEY, user?.id, featuredId],
     enabled: !!user,
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
-      const { data, error } = await supabase.rpc('list_workout_challenges', { page_offset: pageParam }).abortSignal(signal)
+      const { data, error } = await supabase.rpc('list_workout_challenges_with_photos', { page_offset: pageParam, featured_id: featuredId ?? null }).abortSignal(signal)
       if (error) throw error
       return (data ?? []) as Challenge[]
     },
@@ -34,15 +36,41 @@ export function useChallenges() {
   })
 }
 
-export function useCreateChallenge() {
+export function useSaveChallenge(existing?: Challenge) {
   const { user } = useAuth()
   const cache = useQueryClient()
   return useMutation({
-    mutationFn: async (challenge: { id: string; name: string; description: string; starts_on: string; duration_days: number }) => {
+    mutationFn: async (challenge: { id: string; name: string; description: string; starts_on: string; duration_days: number; keptPhotos: string[]; photos: File[] }) => {
       if (!user) throw new Error('Entre novamente para criar o desafio.')
-      const { error } = await supabase.from('workout_challenges')
-        .upsert({ ...challenge, created_by: user.id }, { ignoreDuplicates: true })
-      if (error) throw new Error('Não foi possível criar o desafio. Confira a data e tente novamente.')
+      const { id, keptPhotos, photos, ...fields } = challenge
+      const { data, cleanUp } = await withSocialPhotos(user.id, id, photos, async (urls) => {
+        const table = supabase.from('workout_challenges')
+        const values = { ...fields, photo_urls: [...keptPhotos, ...urls] }
+        const result = existing
+          ? await table.update(values).eq('id', existing.id).eq('created_by', user.id).select('photo_urls').single()
+          : await table.upsert({ id, ...values, created_by: user.id }, { ignoreDuplicates: true }).select('photo_urls').maybeSingle()
+        if (!result.error && !result.data && !existing) {
+          return await supabase.from('workout_challenges').select('photo_urls').eq('id', id).eq('created_by', user.id).single()
+        }
+        return result
+      })
+      await cleanUp(data?.photo_urls ?? [])
+      await removeSocialPhotos(user.id, id, (existing?.photo_urls ?? []).filter((url) => !data?.photo_urls.includes(url)))
+    },
+    onSuccess: () => cache.invalidateQueries({ queryKey: KEY }),
+  })
+}
+
+export function useDeleteChallenge() {
+  const { user } = useAuth()
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      if (!user) throw new Error('Entre novamente para excluir o desafio.')
+      const { data, error } = await supabase.from('workout_challenges').delete()
+        .eq('id', id).eq('created_by', user.id).select('photo_urls').single()
+      if (error) throw new Error('Não foi possível excluir o desafio.')
+      await removeSocialPhotos(user.id, id, data.photo_urls)
     },
     onSuccess: () => cache.invalidateQueries({ queryKey: KEY }),
   })

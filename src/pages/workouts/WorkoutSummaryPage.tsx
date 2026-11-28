@@ -1,9 +1,8 @@
-import { useState } from 'react'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, ArrowRight, Layers, Maximize2, Share2, Sparkles, Timer, TrendingUp, Trophy, X, Zap } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Layers, Maximize2, Sparkles, Timer, TrendingUp, Trophy, X, Zap } from 'lucide-react'
 import Splash from '../../components/layout/Splash'
 import Avatar from '../../components/ui/Avatar'
-import { useDevice } from '../../expo/device'
+import ShareActivity from '../../components/ui/ShareActivity'
 import { useProfile } from '../../features/profile/useProfile'
 import { useSession, useSummaryExtras } from '../../features/workouts/queries'
 import { fmtNum, mins, muscleLabel, volumeOf, workoutSeconds } from '../../features/workouts/utils'
@@ -15,8 +14,6 @@ export default function WorkoutSummaryPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const device = useDevice()
-  const [shareNotice, setShareNotice] = useState('')
   const fromLogbook = useLocation().state?.fromLogbook === true
   const back = () => navigate(fromLogbook ? '/workouts/stats?tab=history' : '/workouts', { replace: true })
   const { data: profile } = useProfile()
@@ -62,25 +59,6 @@ export default function WorkoutSummaryPage() {
 
   const end = new Date(session.ended_at)
   const photos = session.photo_urls?.length ? session.photo_urls : session.photo_url ? [session.photo_url] : []
-  const shareText = `Concluí ${session.name} no Hebbian. ${mins(secs)} min, ${done.length} séries e ${fmtNum(volume)} kg de volume.`
-
-  async function shareOutsideApp() {
-    setShareNotice('')
-    try {
-      if (device) {
-        await device.shareText(shareText)
-      } else if (navigator.share) {
-        await navigator.share({ title: 'Meu treino no Hebbian', text: shareText })
-      } else {
-        await navigator.clipboard.writeText(shareText)
-        setShareNotice('Resumo copiado.')
-      }
-    } catch (error) {
-      if (!(error instanceof Error && error.name === 'AbortError')) {
-        setShareNotice('Não foi possível compartilhar o resumo. Tente novamente.')
-      }
-    }
-  }
 
   return (
     <div className={styles.screen}>
@@ -158,10 +136,16 @@ export default function WorkoutSummaryPage() {
           onClick={() => fromLogbook ? back() : navigate('/?tab=feed', { replace: true })}>
           Continuar <ArrowRight size={15} />
         </button>
-        <button type="button" className={styles.cancel} onClick={() => void shareOutsideApp()}>
-          <Share2 size={15} /> Compartilhar
-        </button>
-        {shareNotice && <p className={styles.publishNote} role="status">{shareNotice}</p>}
+        <ShareActivity label="Compartilhar treino" card={{
+          kind: 'workout', title: session.name, subtitle: end.toLocaleDateString('pt-BR'),
+          highlight: pct + '%', highlightLabel: 'das séries concluídas',
+          metrics: [
+            { label: 'Duração', value: mins(secs) + ' min' },
+            { label: 'Volume', value: fmtNum(volume) + ' kg' },
+            { label: 'Repetições', value: fmtNum(reps) },
+          ],
+          completed: [...new Set(done.map((set) => set.exercise.name))],
+        }} />
       </div>
     </div>
   )

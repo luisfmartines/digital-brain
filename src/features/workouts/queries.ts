@@ -475,6 +475,7 @@ export function useFinalizeWorkout(workoutId: string) {
       const refresh = qc.invalidateQueries({ queryKey: ['workouts'] })
       qc.invalidateQueries({ queryKey: ['profile'] })
       qc.invalidateQueries({ queryKey: ['home'] })
+      void qc.invalidateQueries({ queryKey: ['monthly-activity'] })
       qc.invalidateQueries({ queryKey: ['social'] })
       return refresh
     },

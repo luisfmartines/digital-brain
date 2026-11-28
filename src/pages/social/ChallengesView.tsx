@@ -1,58 +1,81 @@
 import { useState, type FormEvent } from 'react'
-import { CalendarDays, Plus, Trophy, UsersRound } from 'lucide-react'
+import { CalendarDays, Pencil, Trash2, Trophy, UsersRound } from 'lucide-react'
+import FloatingAction from '../../components/ui/FloatingAction'
+import { useConfirmation } from '../../components/ui/useConfirmation'
+import { MAX_PHOTOS } from '../../features/social/publishing'
+import { AddSocialPhoto, PhotoPreview } from './SocialPhotos'
+import { useSearchParams } from 'react-router-dom'
 import Dialog from '../../components/ui/Dialog'
 import { addDays, localDateStr, parseDate } from '../../lib/date'
-import { useChallengeMembership, useChallenges, useCreateChallenge, type Challenge } from '../../features/social/challenges'
+import { useChallengeMembership, useChallenges, useSaveChallenge, useDeleteChallenge, type Challenge } from '../../features/social/challenges'
 import styles from './Social.module.css'
 
 const formatDate = (day: Date) => day.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
 const challengeCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
 
-function CreateChallenge({ close }: { close: () => void }) {
-  const [id] = useState(() => crypto.randomUUID())
-  const [name, setName] = useState('')
-  const [description, setDescription] = useState('')
+function ChallengeForm({ existing, close }: { existing?: Challenge; close: () => void }) {
+  const [id] = useState(() => existing?.id ?? crypto.randomUUID())
+  const [name, setName] = useState(existing?.name ?? '')
+  const [description, setDescription] = useState(existing?.description ?? '')
   const today = challengeCalendar.format(new Date())
-  const [startsOn, setStartsOn] = useState(today)
-  const [duration, setDuration] = useState('30')
-  const create = useCreateChallenge()
+  const [startsOn, setStartsOn] = useState(existing?.starts_on ?? today)
+  const [duration, setDuration] = useState(String(existing?.duration_days ?? 30))
+  const [keptPhotos, setKeptPhotos] = useState(existing?.photo_urls ?? [])
+  const [photos, setPhotos] = useState<{ id: string; file: File }[]>([])
+  const [picking, setPicking] = useState(false)
+  const create = useSaveChallenge(existing)
+  const busy = create.isPending || picking
   const days = Number(duration)
   const valid = name.trim().length >= 2 && !!startsOn && Number.isInteger(days) && days >= 1 && days <= 365
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!valid || create.isPending) return
-    create.mutate({ id, name: name.trim(), description: description.trim(), starts_on: startsOn, duration_days: days }, { onSuccess: close })
+    if (!valid || busy) return
+    create.mutate({ id, name: name.trim(), description: description.trim(), starts_on: startsOn, duration_days: days, keptPhotos, photos: photos.map(({ file }) => file) }, { onSuccess: close })
   }
 
   return (
-    <Dialog title="Criar desafio" onClose={close} busy={create.isPending}>
+    <Dialog title={existing ? 'Editar desafio' : 'Criar desafio'} onClose={close} busy={busy}>
       <form className={styles.form} onSubmit={submit}>
-        <fieldset className={styles.fields} disabled={create.isPending}>
+        <fieldset className={styles.fields} disabled={busy}>
           <label>Nome do desafio<input required minLength={2} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder="30 dias em movimento" /></label>
           <label>Descrição<textarea rows={3} maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
           <div className={styles.fieldRow}>
-            <label>Data de início<input type="date" required min={today} max={localDateStr(addDays(parseDate(today), 365))} value={startsOn} onChange={(event) => setStartsOn(event.target.value)} /></label>
+            <label>Data de início<input type="date" required min={existing && existing.starts_on < today ? existing.starts_on : today} max={localDateStr(addDays(parseDate(today), 365))} value={startsOn} onChange={(event) => setStartsOn(event.target.value)} /></label>
             <label>Duração em dias<input type="number" required min={1} max={365} value={duration} onChange={(event) => setDuration(event.target.value)} /></label>
           </div>
+          <div className={styles.previews}>
+            {keptPhotos.map((url, index) => <div key={url}>
+              <img className={styles.challengePhoto} src={url} alt={'Foto ' + (index + 1) + ' do desafio'} />
+              <button type="button" className={styles.secondary} aria-label={'Remover foto ' + (index + 1)}
+                onClick={() => setKeptPhotos((current) => current.filter((item) => item !== url))}><Trash2 size={16} /></button>
+            </div>)}
+            {photos.map(({ id, file }, index) => <PhotoPreview key={id} file={file} alt={'Nova foto ' + (index + 1)} disabled={busy}
+              onRemove={() => setPhotos((current) => current.filter((photo) => photo.id !== id))} />)}
+          </div>
+          {keptPhotos.length + photos.length < MAX_PHOTOS && <AddSocialPhoto label="Adicionar foto" disabled={busy} onPicking={setPicking}
+            onAdd={(file) => setPhotos((current) => [...current, { id: crypto.randomUUID(), file }])} />}
           <p className={styles.muted}>Cada dia com pelo menos um treino registrado conta uma vez.</p>
         </fieldset>
         {create.isError && <p className={styles.error} role="alert">{create.error.message}</p>}
-        <button className={styles.primary} type="submit" disabled={create.isPending || !valid}>
-          {create.isPending ? 'Criando…' : 'Criar desafio'}
+        <button className={styles.primary} type="submit" disabled={busy || !valid}>
+          {create.isPending ? 'Salvando…' : existing ? 'Salvar alterações' : 'Criar desafio'}
         </button>
       </form>
     </Dialog>
   )
 }
 
-function ChallengeCard({ challenge }: { challenge: Challenge }) {
+function ChallengeCard({ challenge, featured }: { challenge: Challenge; featured: boolean }) {
   const membership = useChallengeMembership(challenge.id)
+  const remove = useDeleteChallenge()
+  const confirmation = useConfirmation()
+  const [editing, setEditing] = useState(false)
   const range = formatDate(parseDate(challenge.starts_on)) + ' a ' + formatDate(addDays(parseDate(challenge.ends_on), -1))
   const progress = Math.min(challenge.active_days, challenge.duration_days)
 
   return (
-    <li className={styles.challenge}>
+    <li className={styles.challenge} data-featured={featured || undefined}>
       <Trophy size={21} aria-hidden="true" />
       <div className={styles.challengeInfo}>
         <div className={styles.challengeHeading}>
@@ -60,6 +83,19 @@ function ChallengeCard({ challenge }: { challenge: Challenge }) {
           {challenge.closed ? <small>Encerrado</small> : challenge.is_creator ? <small>Criado por você</small>
             : challenge.joined && <small>Participando</small>}
         </div>
+        {!!challenge.photo_urls?.length && <div className={styles.previews}>
+          {challenge.photo_urls.map((url, index) => <img key={url} className={styles.challengePhoto} loading="lazy" src={url} alt={'Foto ' + (index + 1) + ' do desafio'} />)}
+        </div>}
+        {challenge.is_creator && <div className={styles.challengeMeta}>
+          <button type="button" className={styles.secondary} onClick={() => setEditing(true)} disabled={remove.isPending}><Pencil size={15} /> Editar</button>
+          <button type="button" className={styles.secondary} disabled={remove.isPending} onClick={() => confirmation.ask({
+            title: 'Excluir este desafio?', description: 'A exclusão também remove as participações e as fotos deste desafio.',
+            confirmLabel: 'Excluir desafio', danger: true, onConfirm: () => remove.mutate(challenge.id),
+          })}><Trash2 size={15} /> Excluir</button>
+        </div>}
+        {remove.isError && <p role="alert" className={styles.error}>{remove.error.message}</p>}
+        {confirmation.dialog}
+        {editing && <ChallengeForm existing={challenge} close={() => setEditing(false)} />}
         {challenge.description && <p>{challenge.description}</p>}
         <div className={styles.challengeMeta}>
           <span><CalendarDays size={15} /> {range}</span>
@@ -81,7 +117,10 @@ function ChallengeCard({ challenge }: { challenge: Challenge }) {
 
 export default function ChallengesView() {
   const [creating, setCreating] = useState(false)
-  const query = useChallenges()
+  const [params] = useSearchParams()
+  const requestedId = params.get('challenge')
+  const featuredId = requestedId && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(requestedId) ? requestedId : undefined
+  const query = useChallenges(featuredId)
   const challenges = query.data?.pages.flat() ?? []
 
   return (
@@ -91,15 +130,13 @@ export default function ChallengesView() {
       {query.isError && <p className={styles.error} role="alert">Não foi possível carregar os desafios. <button type="button" onClick={() => query.refetch()}>Tentar novamente</button></p>}
       {query.isSuccess && !challenges.length && <p className={styles.empty}>Ainda não há desafios. Crie o primeiro.</p>}
       {challenges.length > 0 && <ul className={styles.challengeList} aria-label="Desafios disponíveis">
-        {challenges.map((challenge) => <ChallengeCard key={challenge.id} challenge={challenge} />)}
+        {challenges.map((challenge) => <ChallengeCard key={challenge.id} challenge={challenge} featured={challenge.id === featuredId} />)}
       </ul>}
       {query.hasNextPage && <button type="button" className={styles.secondary} disabled={query.isFetchingNextPage} onClick={() => query.fetchNextPage()}>
         {query.isFetchingNextPage ? 'Carregando…' : 'Ver mais desafios'}
       </button>}
-      <div className={styles.floatingActions}>
-        <button type="button" className={styles.floatButton} aria-label="Criar desafio" title="Criar desafio" onClick={() => setCreating(true)}><Plus size={26} /></button>
-      </div>
-      {creating && <CreateChallenge close={() => setCreating(false)} />}
+      <FloatingAction icon={Trophy} label="Criar desafio" onClick={() => setCreating(true)} />
+      {creating && <ChallengeForm close={() => setCreating(false)} />}
     </section>
   )
 }

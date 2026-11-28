@@ -1,3 +1,4 @@
+import ShareActivity from '../../components/ui/ShareActivity'
 import { useState } from 'react'
 import { Calendar, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, MoreVertical, TrendingUp, Zap, Check } from 'lucide-react'
 import { addDays, localDateStr, startOfDay, startOfWeek } from '../../lib/date'
@@ -64,6 +65,11 @@ export default function MonthlyView({ habits, ix, view, setView, onEdit }: Props
         )}
       </div>
 
+      <ShareActivity label="Compartilhar mapa de hábitos" card={{ kind: 'habits',
+        title: cursor.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
+        highlight: month.pct + '%', highlightLabel: `${month.done} de ${month.scheduled} hábitos previstos`,
+        map: cells.filter((day) => day.getMonth() === cursor.getMonth()).map((day) => day > today ? -1 : dayLevel(habits, ix, day)),
+      }} />
       <section className={styles.panel}>
         <div className={styles.panelHead}>
           <ViewSwitch view={view} onChange={setView} />

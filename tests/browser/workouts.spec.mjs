@@ -73,7 +73,10 @@ test('tapping a routine previews its exercises and leaves the workout unstarted'
     json: new URL(route.request().url()).searchParams.has('id') ? routine : [routine],
   }))
   await page.route('**/rest/v1/workouts?*', (route) => {
-    if (route.request().method() !== 'GET') starts += 1
+    if (route.request().method() === 'HEAD') return route.fulfill({ status: 200, headers: {
+      'Content-Range': '0-0/1', 'Access-Control-Expose-Headers': 'Content-Range',
+    } })
+    if (route.request().method() === 'POST') starts += 1
     const url = new URL(route.request().url())
     return route.fulfill({ json: url.searchParams.get('routine_id') === 'eq.routine-test' ? [{
       id: 'last-routine-run', ended_at: new Date().toISOString(), started_at: new Date(Date.now() - 900000).toISOString(),
@@ -82,6 +85,7 @@ test('tapping a routine previews its exercises and leaves the workout unstarted'
     }] : [] })
   })
   await page.goto('/workouts')
+  await expect(page.getByRole('region', { name: 'Próximo treino' })).toBeVisible()
   const card = page.getByRole('list', { name: 'Rotinas de treino' }).getByRole('listitem')
   await card.getByText(routine.name, { exact: true }).click()
   await expect(page).toHaveURL('/workouts/routines/routine-test')
@@ -185,6 +189,7 @@ test('finished workouts share outside Hebbian and photo removal updates the feed
   }
   let uploads = 0
   await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'canShare', { value: () => true })
     Object.defineProperty(navigator, 'share', { value: async (content) => { window.lastShare = content } })
   })
   await page.route('**/rest/v1/workouts?*', (route) => {
@@ -238,8 +243,12 @@ test('finished workouts share outside Hebbian and photo removal updates the feed
   await page.getByRole('button', { name: 'Finalizar treino' }).click()
   await expect(page.getByRole('heading', { name: 'Treino concluído!' })).toBeVisible()
   expect(uploads).toBe(1)
-  await page.getByRole('button', { name: 'Compartilhar', exact: true }).click()
-  await expect.poll(() => page.evaluate(() => window.lastShare?.text)).toContain('Treino registrado')
+  await page.getByRole('button', { name: 'Compartilhar treino', exact: true }).click()
+  const preview = page.getByRole('dialog', { name: 'Compartilhar treino' })
+  await expect(preview.getByRole('img')).toHaveAttribute('src', /^data:image\/png;base64,/)
+  await preview.getByRole('button', { name: 'Compartilhar imagem' }).click()
+  await expect.poll(() => page.evaluate(() => window.lastShare?.files?.[0]?.type)).toBe('image/png')
+  await preview.getByRole('button', { name: 'Fechar' }).click()
   await page.getByRole('button', { name: 'Continuar' }).click()
   await expect(page.getByText('200 kg de volume')).toBeVisible()
   await expect(page.getByRole('img', { name: 'Foto 1 da publicação' })).toBeVisible()
@@ -345,7 +354,9 @@ for (const update of [false, true]) {
     await preview.getByRole('button', { name: 'Fechar demonstração' }).click()
     await expect(preview).toBeHidden()
     await expect(exerciseHeader).toHaveAttribute('aria-expanded', 'false')
-    await exerciseHeader.click()
+    await page.getByRole('button', { name: 'Expandir exercício' }).click()
+    await expect(exerciseHeader).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByRole('button', { name: 'Substituir exercício' })).toHaveCount(0)
     await page.getByRole('button', { name: 'Descanso entre séries, 1 min 30 s' }).click()
     const restDialog = page.getByRole('dialog', { name: 'Descanso entre séries' })
     const wheel = restDialog.getByRole('listbox', { name: 'Duração do descanso' })

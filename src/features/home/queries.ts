@@ -21,7 +21,8 @@ export function useTasksSummary() {
         supabase.from('tasks').select('id, title, notes, due_at', { count: 'exact' }).is('completed_at', null).is('deleted_at', null)
           .order('due_at', { ascending: true, nullsFirst: false }).limit(1),
         open().gte('due_at', start.toISOString()).lte('due_at', end.toISOString()),
-        supabase.from('tasks').select('id', { count: 'exact', head: true }).gte('completed_at', start.toISOString()).is('deleted_at', null),
+        supabase.from('tasks').select('title', { count: 'exact' }).gte('completed_at', start.toISOString()).lte('completed_at', end.toISOString()).is('deleted_at', null)
+          .order('completed_at', { ascending: false }).limit(12),
         open().lte('due_at', end.toISOString()),
       ])
       if (next.error) throw next.error
@@ -30,6 +31,7 @@ export function useTasksSummary() {
         pending: next.count ?? 0,
         today: today.count ?? 0,
         doneToday: doneToday.count ?? 0,
+        completedTitles: (doneToday.data ?? []).map(({ title }) => title as string),
         dueNow: dueNow.count ?? 0,
       }
     },
@@ -81,11 +83,11 @@ export function useToggleHabit() {
 }
 
 // A sobra (margin) vem da MESMA conta usada na página de Finanças (features/finance/summary.ts)
-export function useMonthFinance() {
+export function useMonthFinance(enabled = true) {
   const { user } = useAuth()
   return useQuery({
     queryKey: ['home', 'finance', user?.id],
-    enabled: !!user,
+    enabled: !!user && enabled,
     queryFn: async () => {
       const { from, to } = monthRange(monthKey())
       await syncRecurringFinance()

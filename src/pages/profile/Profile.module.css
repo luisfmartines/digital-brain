@@ -38,6 +38,8 @@
 .progress::-webkit-progress-value { background: var(--color-primary); }
 .modules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 0; margin: 0; list-style: none; }
 .modules li { display: flex; align-items: center; gap: 6px; border-radius: 8px; padding: 7px; background: var(--color-surface-2); font-size: 11px; }
+.moduleToggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.moduleToggle input { accent-color: var(--color-primary); }
 .modules svg { flex: none; color: var(--color-secondary); }
 .form label { display: grid; gap: 5px; font-size: 12px; }
 .form input, .form textarea {
@@ -99,7 +101,7 @@
 
 .profileCounts {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   margin: 2px 0;
   padding-block: 12px 2px;

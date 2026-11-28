@@ -29,7 +29,6 @@
   background: #0d0d10;
   border: 1px solid #2f2f38;
   color: var(--color-primary);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
 }
 .live {
   position: absolute; top: 3px; right: 3px; width: 11px; height: 11px;

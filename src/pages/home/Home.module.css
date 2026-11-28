@@ -41,7 +41,7 @@ button.start { border: 0; cursor: pointer; }
 button.start:disabled { opacity: 0.6; }
 .sub { margin: 0; color: var(--color-text-muted); font-size: 14px; }
 
-.sectionRow { margin-top: 4px; }
+.sectionRow { margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .sectionRow h2 { font-size: 15px; }
 
 .card { display: flex; flex-direction: column; gap: 12px; padding: var(--card-padding); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
@@ -72,7 +72,7 @@ button.start:disabled { opacity: 0.6; }
 .quote p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--color-text); }
 .quote small { font-size: 10px; color: var(--color-text-muted); }
 /* Alternador Home | Feed */
-.tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px; border-radius: var(--radius-md); background: var(--color-surface); }
+.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: var(--radius-md); background: var(--color-surface); }
 .tab, .tabOn { padding: 10px 4px; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-muted); font-size: 12px; font-weight: 700; cursor: pointer; }
 .tabOn { background: var(--color-surface-2); color: var(--color-text); }
 

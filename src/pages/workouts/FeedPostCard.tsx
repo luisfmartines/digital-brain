@@ -42,6 +42,9 @@ export default function PostCard({ post, userId }: { post: FeedPost; userId: str
         ) : <Avatar size={38} />}
         <div className={styles.rText}>
           {post.author ? <Link className={styles.profileLink} to={`/profiles/${post.author.id}`}><strong>{post.author.display_name ?? 'Atleta'}</strong></Link> : <strong>Atleta</strong>}
+          {!!post.collaborators?.length && <small>Em colaboração com {post.collaborators.map((person, index) => <span key={person.id}>
+            {index > 0 && ', '}<Link className={styles.profileLink} to={'/profiles/' + person.id}>{person.display_name || person.username || 'Atleta'}</Link>
+          </span>)}</small>}
           {w?.category && <span className={styles.postModality}><Activity size={13} /> {w.category}</span>}
           <small>@{post.author?.username ?? 'usuário'} • {ago(post.created_at)}</small>
         </div>

@@ -65,6 +65,7 @@ export function useTask(id?: string) {
 function useInvalidateTasks() {
   const queryClient = useQueryClient()
   return () => {
+    void queryClient.invalidateQueries({ queryKey: ['monthly-activity'] })
     queryClient.invalidateQueries({ queryKey: ['tasks'] })
     queryClient.invalidateQueries({ queryKey: ['home', 'tasks'] })
     queryClient.invalidateQueries({ queryKey: ['calendar', 'schedule'] })

@@ -1,8 +1,9 @@
 import { useDeferredValue, useState } from 'react'
-import { ChevronRight, Search, UsersRound } from 'lucide-react'
+import { ChevronDown, ChevronRight, Search, UsersRound } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { memberCount, useCommunityDirectory, useMyCommunities } from '../../features/social/communities'
-import { ACTIVITIES, type ActivityCategory } from '../../features/workouts/activities'
+import { type ActivityCategory } from '../../features/workouts/activities'
+import ActivityPicker from '../../components/ui/ActivityPicker'
 import styles from './Social.module.css'
 
 type Cards = NonNullable<ReturnType<typeof useCommunityDirectory>['data']>
@@ -28,6 +29,7 @@ function CommunityList({ items }: { items: Cards }) {
 
 export default function CommunitiesView() {
   const [category, setCategory] = useState<ActivityCategory | ''>('')
+  const [choosing, setChoosing] = useState(false)
   const [search, setSearch] = useState('')
   const term = useDeferredValue(search.trim())
   const directory = useCommunityDirectory(category, term)
@@ -47,16 +49,17 @@ export default function CommunitiesView() {
         <h2>Comunidades mais populares</h2>
         <div className={styles.filters}>
           <label className={styles.search}><Search size={17} /><input type="search" aria-label="Buscar comunidades" placeholder="Buscar por nome" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
-          <select value={category} aria-label="Filtrar por modalidade" onChange={(e) => setCategory(e.target.value as ActivityCategory | '')}>
-            <option value="">Todas as modalidades</option>
-            {ACTIVITIES.map((activity) => <option key={activity}>{activity}</option>)}
-          </select>
+          <button type="button" className={styles.secondary} aria-label="Filtrar por modalidade" aria-haspopup="dialog" onClick={() => setChoosing(true)}>
+            {category || 'Todas as modalidades'} <ChevronDown size={15} />
+          </button>
         </div>
         {directory.isPending ? <p role="status" className={styles.empty}>Carregando comunidades…</p>
           : directory.isError ? <p role="alert" className={styles.error}>Não foi possível carregar as comunidades. <button type="button" onClick={() => directory.refetch()}>Tentar novamente</button></p>
           : other?.length ? <CommunityList items={other} />
           : <p className={styles.empty}>{search || category ? 'Nenhuma comunidade encontrada.' : 'Nenhuma outra comunidade disponível por enquanto.'}</p>}
       </section>
+      {choosing && <ActivityPicker title="Categorias de comunidade" onClear={() => { setCategory(''); setChoosing(false) }} value={category} onClose={() => setChoosing(false)}
+        onSelect={(value) => { setCategory(value); setChoosing(false) }} />}
     </div>
   )
 }

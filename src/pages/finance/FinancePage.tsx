@@ -1,7 +1,11 @@
 import { useMemo, useState } from 'react'
-import { CalendarDays, ChevronDown, CirclePlus, Repeat, Sparkles } from 'lucide-react'
+import { CalendarDays, ChevronDown, CirclePlus, Eye, EyeOff, Repeat, Sparkles } from 'lucide-react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useProfile } from '../../features/profile/useProfile'
+import { supabase } from '../../lib/supabase'
 import ActionSheet from '../../components/ui/ActionSheet'
 import Dialog from '../../components/ui/Dialog'
+import { Wallet as LaunchIcon } from 'lucide-react'
 import FloatingAction from '../../components/ui/FloatingAction'
 import { useOnline } from '../../hooks/useOnline'
 import { useFinanceMonth } from '../../features/finance/queries'
@@ -17,6 +21,17 @@ import styles from './finance.module.css'
 
 export default function FinancePage() {
   const online = useOnline()
+  const profile = useProfile()
+  const cache = useQueryClient()
+  const hidden = profile.data?.hide_finances === true
+  const visibility = useMutation({
+    mutationFn: async (hide: boolean) => {
+      if (!profile.data) throw new Error('Perfil indisponível.')
+      const { error } = await supabase.from('profiles').update({ hide_finances: hide }).eq('id', profile.data.id)
+      if (error) throw error
+    },
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['profile', profile.data?.id] }),
+  })
   const [month, setMonth] = useState(() => monthKey())
   const [menu, setMenu] = useState(false)
   const [incomeOpen, setIncomeOpen] = useState(false)
@@ -106,8 +121,13 @@ export default function FinancePage() {
         <p className={styles.sub}>Controle de capital e margem livre</p>
       </div>
 
-      {body}
-      <FloatingAction label="Adicionar em Finanças" onClick={() => setAction('menu')} />
+      <button type="button" className={styles.monthPill} disabled={!profile.data || visibility.isPending} aria-pressed={hidden}
+        onClick={() => visibility.mutate(!hidden)}>
+        {hidden ? <Eye size={17} /> : <EyeOff size={17} />} {hidden ? 'Mostrar finanças' : 'Ocultar finanças'}
+      </button>
+      {visibility.isError && <p role="alert">Não foi possível alterar a visibilidade.</p>}
+      {hidden ? <p className={styles.empty}>Seus dados financeiros estão ocultos.</p> : profile.isSuccess && body}
+      {!hidden && <FloatingAction icon={LaunchIcon} label="Adicionar em Finanças" onClick={() => setAction('menu')} />}
       {action === 'menu' && <ActionSheet title="Adicionar em Finanças" onClose={() => setAction(null)}>
         <button type="button" onClick={() => setAction('once')}><CirclePlus size={21} /><span><strong>Novo lançamento</strong><small>Registre uma despesa ou uma receita.</small></span></button>
         <button type="button" onClick={() => setAction('recurring')}><Repeat size={21} /><span><strong>Nova recorrência</strong><small>Adicione uma assinatura ou outro valor que se repete.</small></span></button>

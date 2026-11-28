@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../features/profile/useProfile'
 import TasksPage from '../tasks/TasksPage'
 import HabitsPage from '../habits/HabitsPage'
@@ -12,15 +12,16 @@ const TABS: { id: Tab; label: string }[] = [
 ]
 
 export default function RoutinePage() {
-  const { data: profile } = useProfile()
+  const profile = useProfile()
   const [params, setParams] = useSearchParams()
-  const modules: string[] = profile?.enabled_modules ?? []
-
-  // Só mostra as abas dos módulos ativos (se nenhum estiver ativo, mostra as duas)
-  const enabled = TABS.filter((t) => modules.includes(t.id))
-  const tabs = enabled.length ? enabled : TABS
+  const modules: string[] = profile.data?.enabled_modules ?? []
+  const tabs = TABS.filter((t) => modules.includes(t.id))
   const requested = params.get('tab')
-  const tab: Tab = tabs.find((t) => t.id === requested)?.id ?? tabs[0].id
+  const tab = tabs.find((t) => t.id === requested)?.id ?? tabs[0]?.id
+
+  if (profile.isPending) return <p role="status">Carregando rotina…</p>
+  if (profile.isError) return <p role="alert">Não foi possível carregar seus módulos ativos.</p>
+  if (!tab) return <div className={styles.page}><p>Ative Hábitos ou Tarefas para montar sua rotina.</p><Link to="/profile#modules">Gerenciar módulos</Link></div>
 
   return (
     <div className={styles.page}>

@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
       return route.fulfill({ status: 409, json: { error: 'not_connected' } })
     }
     if (url.pathname.endsWith('/functions/v1/public-profile') && request.postDataJSON()?.action === 'activity') {
-      return route.fulfill({ json: { workoutCount: 0, followers: 0, following: 0, weekVolume, photos: [], workouts: [], posts: [] } })
+      return route.fulfill({ json: { workoutCount: 0, streak: 5, followers: 0, following: 0, weekVolume, photos: [], workouts: [], posts: [] } })
     }
     let body = []
     if (url.pathname.includes('/storage/v1/object/avatars/')) body = { Key: `avatars/${userId}/profile.jpg` }
@@ -105,6 +105,26 @@ test('profile persists the theme and the header keeps the friends action', async
   await expect(page.getByRole('button', { name: 'Tema claro' })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Tema escuro' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+test('updates active modules and hides finances across navigation and reload', async ({ page }) => {
+  await page.goto('/profile')
+  await expect(page.getByText('Streak somado')).toBeVisible()
+  const financeModule = page.getByRole('checkbox', { name: 'Finanças e Capital' })
+  await financeModule.click()
+  await expect(financeModule).toBeChecked()
+  await page.getByRole('link', { name: 'Finanças', exact: true }).click()
+  await page.getByRole('button', { name: 'Ocultar finanças' }).click()
+  await expect(page.getByText('Seus dados financeiros estão ocultos.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Adicionar em Finanças' })).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('button', { name: 'Mostrar finanças' })).toHaveAttribute('aria-pressed', 'true')
+  await page.getByRole('button', { name: 'Mostrar finanças' }).click()
+  await expect(page.getByRole('button', { name: 'Adicionar em Finanças' })).toBeVisible()
+  await page.getByRole('button', { name: 'Perfil', exact: true }).click()
+  await financeModule.click()
+  await expect(financeModule).not.toBeChecked()
+  await expect(page.getByRole('link', { name: 'Finanças', exact: true })).toHaveCount(0)
 })
 
 test('profile validates, uploads and replaces a photo', async ({ page }) => {

@@ -18,6 +18,9 @@ test.beforeEach(async ({ page }) => {
   }, { userId })
 
   const posts = []
+  const invitationId = '99999999-9999-4999-8999-999999999991'
+  const notificationId = '99999999-9999-4999-8999-999999999992'
+  let invited = false
   const groups = [{ id: groupId, owner_id: hostId, name: 'Corrida de bairro', bio: 'Treinos no parque aos sábados.', category: 'Corrida', photo_url: null, host, members: [{ count: 0 }] }]
   const joined = new Set()
   const challenges = [{
@@ -32,13 +35,22 @@ test.beforeEach(async ({ page }) => {
     const method = req.method()
     let body = []
     if (name === 'profiles') body = url.searchParams.get('id')?.startsWith('in.') ? [me, host] : url.searchParams.get('id') === 'eq.' + hostId ? host : me
+    if (name === 'app_notifications') body = [{ id: notificationId, kind: 'invite', title: 'Convite para treinar: Corrida',
+      invitation_id: invitationId, created_at: new Date().toISOString(), read_at: invited ? new Date().toISOString() : null,
+      actor: host, invitation: { status: invited ? 'accepted' : 'pending', guest_workout: invited ? 'dupla' : null } }]
+    if (name === 'workouts' && url.searchParams.get('id') === 'eq.dupla') body = {
+      id: 'dupla', name: 'Corrida em dupla', started_at: new Date().toISOString(), ended_at: null,
+      paused_seconds: 0, workout_sets: [], routine_id: null,
+    }
+    if (name === 'respond_workout_invite') { invited = true; body = 'dupla' }
+    if (name === 'monthly_activity_summary') body = { workouts: 2, seconds: 4800, habits: 4, tasks: 3, volume: 1234, reps: 67 }
     if (name === 'posts') body = posts.filter((post) => url.searchParams.get('discoverable') !== 'eq.true' || post.discoverable)
-    if (name === 'publish_social_post') {
+    if (name === 'publish_post_with_audience') {
       const data = req.postDataJSON()
       const at = new Date()
       posts.unshift({
         id: data.draft_id, user_id: userId, created_at: at.toISOString(),
-        caption: data.post_caption, photo_urls: data.selected_photos, discoverable: data.explore,
+        caption: data.post_caption, photo_urls: data.selected_photos, discoverable: data.post_audience === 'everyone',
         workout: data.activity_category ? {
           id: data.draft_id, name: data.activity_name ?? data.activity_category, activity_category: data.activity_category, distance_km: data.activity_distance,
           started_at: new Date(at.getTime() - (data.activity_minutes ?? 0) * 60_000).toISOString(), ended_at: at.toISOString(), paused_seconds: 0, workout_sets: [],
@@ -47,14 +59,20 @@ test.beforeEach(async ({ page }) => {
       body = data.selected_photos
     }
     if (name === 'leaderboard_week') body = [{ user_id: userId, workouts: 1, minutes: 38, volume_kg: 0 }]
-    if (name === 'list_workout_challenges') body = challenges
+    if (name === 'list_workout_challenges_with_photos') body = challenges
     if (name === 'workout_challenges' && method === 'POST') {
       const input = req.postDataJSON()
       challenges.unshift({
         ...input, ends_on: new Date(Date.parse(input.starts_on) + input.duration_days * 86_400_000).toISOString().slice(0, 10),
         participant_count: 1, active_days: 0, joined: true, is_creator: true, closed: false,
       })
-      return route.fulfill({ status: 201 })
+      return route.fulfill({ status: 201, json: [{ photo_urls: input.photo_urls }] })
+    }
+    if (name === 'workout_challenges' && (method === 'PATCH' || method === 'DELETE')) {
+      const index = challenges.findIndex(({ id }) => id === url.searchParams.get('id')?.slice(3))
+      if (method === 'PATCH') Object.assign(challenges[index], req.postDataJSON())
+      const challenge = method === 'PATCH' ? challenges[index] : challenges.splice(index, 1)[0]
+      return route.fulfill({ json: { photo_urls: challenge.photo_urls } })
     }
     if (name === 'workout_challenge_members') {
       const challenge = challenges.find(({ id }) => id === (method === 'POST' ? req.postDataJSON().challenge_id : url.searchParams.get('challenge_id')?.slice(3)))
@@ -154,10 +172,10 @@ test('publishes a workout with its modality in the header from the fixed feed ac
   await expect(workout.getByLabel('Distância (km)')).toHaveCount(0)
   await workout.getByLabel('Legenda do treino').fill('Pedal da manhã')
   await attachPhoto(page, workout)
-  await workout.getByRole('checkbox', { name: 'Mostrar em Explorar' }).check()
-  const publishing = page.waitForRequest((request) => request.url().includes('/rpc/publish_social_post'))
+  await workout.getByRole('combobox', { name: 'Quem pode ver?' }).selectOption('everyone')
+  const publishing = page.waitForRequest((request) => request.url().includes('/rpc/publish_post_with_audience'))
   await workout.getByRole('button', { name: 'Publicar treino' }).click()
-  expect((await publishing).postDataJSON()).toMatchObject({ activity_category: 'Ciclismo', activity_minutes: null, activity_distance: null })
+  expect((await publishing).postDataJSON()).toMatchObject({ activity_category: 'Ciclismo', activity_minutes: null, activity_distance: null, post_audience: 'everyone' })
   const activity = page.getByRole('listitem').filter({ hasText: 'Pedal da manhã' })
   await expect(activity).toContainText('Ciclismo')
   await expect(activity.getByRole('img', { name: 'Foto 1 da publicação' })).toBeVisible()
@@ -182,9 +200,37 @@ test('lists user-created challenges, supports joining and leaving, and creates o
   const dialog = page.getByRole('dialog', { name: 'Criar desafio' })
   await dialog.getByLabel('Nome do desafio').fill('30 dias em movimento')
   await dialog.getByLabel('Descrição').fill('Um treino por dia, em qualquer modalidade.')
+  await attachPhoto(page, dialog)
   await dialog.getByRole('button', { name: 'Criar desafio' }).click()
   await expect(page.getByRole('heading', { name: '30 dias em movimento' })).toBeVisible()
   await expect(page.getByRole('progressbar', { name: 'Progresso no desafio 30 dias em movimento' })).toHaveAttribute('max', '30')
+  const own = page.getByRole('listitem').filter({ hasText: '30 dias em movimento' })
+  await expect(own.getByRole('img', { name: 'Foto 1 do desafio' })).toBeVisible()
+  await own.getByRole('button', { name: 'Editar' }).click()
+  const edit = page.getByRole('dialog', { name: 'Editar desafio' })
+  await edit.getByLabel('Nome do desafio').fill('Consistência à prova')
+  await edit.getByRole('button', { name: 'Salvar alterações' }).click()
+  const updated = page.getByRole('listitem').filter({ hasText: 'Consistência à prova' })
+  await updated.getByRole('button', { name: 'Excluir' }).click()
+  await page.getByRole('dialog', { name: 'Excluir este desafio?' }).getByRole('button', { name: 'Excluir desafio' }).click()
+  await expect(updated).toHaveCount(0)
+})
+
+test('opens an invitation from the notification center and displays the monthly summary card', async ({ page }) => {
+  await page.getByRole('button', { name: 'Notificações (1 nova)' }).click()
+  const notifications = page.getByRole('dialog', { name: 'Notificações' })
+  await expect(notifications.getByText('Convite para treinar: Corrida')).toBeVisible()
+  const request = page.waitForRequest('**/rpc/respond_workout_invite')
+  await notifications.getByRole('button', { name: 'Aceitar convite' }).click()
+  expect((await request).postDataJSON()).toMatchObject({ accept: true })
+  await expect(page).toHaveURL('/workouts/active/dupla')
+  await page.goto('/?tab=monthly')
+  await expect(page.getByRole('heading', { name: 'Resumo mensal' })).toBeVisible()
+  await expect(page.getByText('1 h 20 min', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Compartilhar resumo' }).click()
+  const preview = page.getByRole('dialog', { name: 'Compartilhar resumo' })
+  await expect(preview.getByRole('img')).toHaveAttribute('src', /^data:image\/png;base64,/)
+  await expect(preview.getByRole('link', { name: 'Baixar PNG' })).toHaveAttribute('download', 'hebbian-month.png')
 })
 
 test('opens the side menu and creates, joins, and leaves communities', async ({ page }) => {
@@ -193,6 +239,10 @@ test('opens the side menu and creates, joins, and leaves communities', async ({ 
   await expect(menu.getByRole('link', { name: 'Neural' })).toHaveCount(0)
   await menu.getByRole('link', { name: 'Comunidades' }).click()
   await expect(menu).toHaveCount(0)
+  await page.getByRole('button', { name: 'Filtrar por modalidade' }).click()
+  const categories = page.getByRole('dialog', { name: 'Categorias de comunidade' })
+  await categories.getByRole('searchbox').fill('corrida')
+  await categories.getByRole('button', { name: 'Corrida', exact: true }).click()
   await page.getByRole('link', { name: /Corrida de bairro/ }).click()
   await expect(page.getByText('Treinos no parque aos sábados.')).toBeVisible()
   await expect(page.getByRole('link', { name: /Marina/ })).toHaveAttribute('href', '/profiles/' + hostId)
