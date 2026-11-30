@@ -1,10 +1,12 @@
-import { useState } from 'react'
-import { ArrowLeft, ChevronRight, Clock, Dumbbell, Pencil, Play } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { ArrowLeft, ChevronDown, Clock, Dumbbell, Play } from 'lucide-react'
+import { useIsMutating } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Splash from '../../components/layout/Splash'
 import ChoiceField from '../../components/ui/ChoiceField'
-import { useRoutine, useRoutineHistory, useStartWorkout, type RoutineHistoryWorkout } from '../../features/workouts/queries'
-import { restLabel, setTypeOf } from '../../features/workouts/setTypes'
+import { useRoutine, useRoutineHistory, useStartWorkout, useUpdateRoutineExercise, type RoutineExercise, type RoutineHistoryWorkout } from '../../features/workouts/queries'
+import { parseSetCount } from '../../features/workouts/routineInput'
+import { REST_OPTIONS, restLabel, setTypeOf } from '../../features/workouts/setTypes'
 import { fmtNum, mins, muscleLabel, volumeOf, workoutSeconds } from '../../features/workouts/utils'
 import { SavedExerciseImage } from './ExerciseImage'
 import base from './workouts.module.css'
@@ -74,12 +76,51 @@ function HistoryChart({ history }: { history: RoutineHistoryWorkout[] }) {
   )
 }
 
+function RoutineExerciseCard({ row, routineId, children }: { row: RoutineExercise; routineId: string; children: ReactNode }) {
+  const { exercise, target_sets, target_reps, rest_seconds } = row
+  const [open, setOpen] = useState(false)
+  const [sets, setSets] = useState(String(target_sets))
+  const [rest, setRest] = useState(rest_seconds)
+  const save = useUpdateRoutineExercise(routineId)
+  const count = parseSetCount(sets)
+  const options = [{ value: 0, label: 'Sem descanso' }, ...REST_OPTIONS]
+  const restOptions = options.some(({ value }) => value === rest) ? options : [...options, { value: rest, label: restLabel(rest) }]
+
+  return <article className={styles.routineExercise}>
+    <div className={styles.exerciseLink}>
+      <Link to={'/workouts/exercises/' + exercise.id} className={styles.exerciseIcon} aria-label={'Detalhes de ' + exercise.name}>
+        <SavedExerciseImage exercise={exercise} fallback={<Dumbbell size={21} />} />
+      </Link>
+      <button type="button" className={styles.exerciseExpand} aria-expanded={open} aria-controls={'routine-row-' + row.id}
+        aria-label={(open ? 'Fechar ajustes de ' : 'Ajustar ') + exercise.name}
+        disabled={save.isPending} onClick={() => { setSets(String(target_sets)); setRest(rest_seconds); save.reset(); setOpen(!open) }}>
+        <span><strong>{exercise.name}</strong><small>{muscleLabel(exercise.muscle_group)}</small></span>
+        <ChevronDown size={18} aria-hidden="true" />
+      </button>
+    </div>
+    <p><Clock size={14} /> {target_sets} {target_sets === 1 ? 'série' : 'séries'}{target_reps ? ' × ' + target_reps + ' repetições' : ''} · {rest_seconds > 0 ? restLabel(rest_seconds) + ' de descanso' : 'sem descanso'}</p>
+    <div id={'routine-row-' + row.id} hidden={!open}>
+      {open && <form className={styles.exerciseEditor} onSubmit={(event) => {
+        event.preventDefault()
+        if (count !== null) save.mutate({ id: row.id, sets: count, rest }, { onSuccess: () => setOpen(false) })
+      }}>
+        <label>Séries <input inputMode="numeric" aria-invalid={sets !== '' && count === null} value={sets} disabled={save.isPending} onChange={(event) => setSets(event.target.value)} /></label>
+        <div><span>Descanso</span><ChoiceField label="Tempo de descanso" value={rest} options={restOptions} onChange={setRest} /></div>
+        <button type="submit" className={styles.routineStart} disabled={count === null || save.isPending}>{save.isPending ? 'Salvando…' : 'Salvar ajustes'}</button>
+        {save.isError && <small role="alert" className={base.error}>{save.error.message}</small>}
+      </form>}
+    </div>
+    {children}
+  </article>
+}
+
 export default function RoutinePreviewPage() {
   const { id } = useParams()
   const navigate = useNavigate()
   const routine = useRoutine(id)
   const history = useRoutineHistory(id)
   const start = useStartWorkout()
+  const savingExercise = useIsMutating({ mutationKey: ['workouts', 'routine-settings', id] }) > 0
   if (routine.isLoading) return <Splash />
   const plan = routine.data
   const previous = history.data?.[0]
@@ -90,16 +131,15 @@ export default function RoutinePreviewPage() {
         <header className={styles.detailHead}>
           <Link to="/workouts" viewTransition className={base.back} aria-label="Voltar aos treinos"><ArrowLeft size={20} /></Link>
           <span>Rotina</span>
-          {plan && <Link to={`/workouts/routines/${plan.id}/edit`} className={base.routineAction}><Pencil size={15} /> Editar rotina</Link>}
         </header>
         {!plan ? <p className={base.error} role="alert">Não foi possível abrir a rotina. {routine.isError && <button type="button" onClick={() => routine.refetch()}>Tentar novamente</button>}</p> : <>
           <section className={styles.routineIntro}>
             <h1>{plan.name}</h1>
             {plan.focus && <p>{plan.focus}</p>}
             {plan.notes && <p className={styles.routineNotes}>{plan.notes}</p>}
-            <button type="button" className={base.startBtn} disabled={start.isPending}
+            <button type="button" className={styles.routineStart} disabled={start.isPending || savingExercise}
               onClick={() => start.mutate(plan, { onSuccess: (workoutId) => navigate(`/workouts/active/${workoutId}`, { viewTransition: true }) })}>
-              {start.isPending ? 'Iniciando…' : 'Iniciar treino'} <Play size={17} />
+              <Play size={17} fill="currentColor" aria-hidden="true" /> {start.isPending ? 'Iniciando…' : 'Iniciar treino'}
             </button>
             {start.isError && <p role="alert" className={base.error}>Não foi possível iniciar o treino. Tente novamente.</p>}
           </section>
@@ -113,16 +153,11 @@ export default function RoutinePreviewPage() {
               {!!previous && <small>Último treino · {shortDate(previous.ended_at)}</small>}
             </div>
             {!plan.routine_exercises.length && <p className={base.empty}>Esta rotina ainda não tem exercícios.</p>}
-            {plan.routine_exercises.map(({ id: rowId, exercise, target_sets, target_reps, rest_seconds }) => {
+            {plan.routine_exercises.map((row) => {
+              const { exercise } = row
               const sets = previous?.workout_sets.filter((set) => set.exercise_id === exercise.id && set.completed)
                 .sort((a, b) => a.set_number - b.set_number) ?? []
-              return <article className={styles.routineExercise} key={rowId}>
-                <Link to={`/workouts/exercises/${exercise.id}`} className={styles.exerciseLink}>
-                  <SavedExerciseImage exercise={exercise} fallback={<Dumbbell size={21} />} />
-                  <span><strong>{exercise.name}</strong><small>{muscleLabel(exercise.muscle_group)}</small></span>
-                  <ChevronRight size={17} />
-                </Link>
-                <p><Clock size={14} /> {target_sets} {target_sets === 1 ? 'série' : 'séries'}{target_reps ? ' × ' + target_reps + ' repetições' : ''} · {rest_seconds > 0 ? `${restLabel(rest_seconds)} de descanso` : 'sem descanso'}</p>
+              return <RoutineExerciseCard key={row.id} row={row} routineId={plan.id}>
                 {sets.length > 0 && <table className={styles.routineSeries} aria-label={`Séries anteriores de ${exercise.name}`}>
                   <thead><tr><th scope="col">Série</th><th scope="col">Peso</th><th scope="col">Repetições</th></tr></thead>
                   <tbody>{sets.map((set) => {
@@ -132,7 +167,7 @@ export default function RoutinePreviewPage() {
                       <td>{set.reps ?? '–'}</td></tr>
                   })}</tbody>
                 </table>}
-              </article>
+              </RoutineExerciseCard>
             })}
           </section>
         </>}

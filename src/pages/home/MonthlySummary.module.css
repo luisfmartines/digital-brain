@@ -1,7 +1,7 @@
 .page { display: grid; gap: 14px; }
 .period { margin: 0; color: var(--color-secondary); font-weight: 750; }
 .notice { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: var(--color-primary-soft); color: var(--color-text); text-align: left; }
-.notice svg, .metrics svg { color: var(--color-secondary); }
+.notice svg, .metrics svg { color: var(--color-text); }
 .notice span { display: grid; gap: 3px; }
 .notice small { color: var(--color-text-muted); }
 .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; }

@@ -11,7 +11,7 @@ import {
 import { WATER_STEP, litersLabel, useAddWater, useWater } from '../../features/water/queries'
 import ShareActivity from '../../components/ui/ShareActivity'
 import MonthlySummary from './MonthlySummary'
-import SocialFeed from '../social/SocialFeed'
+import SocialFeed, { Posts } from '../social/SocialFeed'
 import { useLastPerformed, useRoutines, useStartWorkout } from '../../features/workouts/queries'
 import { useTasks, useToggleTask } from '../../features/tasks/queries'
 import RoutineThumbnailStack from '../workouts/RoutineThumbnailStack'
@@ -212,6 +212,10 @@ function Overview() {
         </Link>}
       </div>}
 
+      <section className={styles.homeFeed} aria-labelledby="home-feed">
+        <div className={styles.sectionRow}><h2 id="home-feed">Feed</h2><Link to="/?tab=feed">Ver feed <ChevronRight size={16} /></Link></div>
+        <Posts />
+      </section>
       <MonthlySummary />
     </>
   )

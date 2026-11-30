@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, CalendarDays, Pencil, Trash2, Trophy, UsersRound } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Camera, Check, Pencil, Share2, Trash2, Trophy, UsersRound } from 'lucide-react'
 import FloatingAction from '../../components/ui/FloatingAction'
 import { useConfirmation } from '../../components/ui/useConfirmation'
 import { MAX_PHOTOS } from '../../features/social/publishing'
@@ -9,6 +9,10 @@ import { useBackNavigation } from '../../hooks/useBackNavigation'
 import Dialog from '../../components/ui/Dialog'
 import { addDays, localDateStr, parseDate } from '../../lib/date'
 import { useChallengeMembership, useChallenges, useSaveChallenge, useDeleteChallenge, type Challenge } from '../../features/social/challenges'
+import { useAuth } from '../../features/auth/useAuth'
+import { useGroupRanking } from '../../features/social/groupRankings'
+import { publicAppOrigin, useDevice } from '../../expo/device'
+import GroupRanking from './GroupRanking'
 import styles from './Social.module.css'
 import workouts from '../workouts/workouts.module.css'
 
@@ -22,6 +26,7 @@ function ChallengeForm({ existing, close }: { existing?: Challenge; close: () =>
   const today = challengeCalendar.format(new Date())
   const [startsOn, setStartsOn] = useState(existing?.starts_on ?? today)
   const [duration, setDuration] = useState(String(existing?.duration_days ?? 30))
+  const [photoGoal, setPhotoGoal] = useState(existing?.workout_photo_goal ?? 1)
   const [keptPhotos, setKeptPhotos] = useState(existing?.photo_urls ?? [])
   const [photos, setPhotos] = useState<{ id: string; file: File }[]>([])
   const [picking, setPicking] = useState(false)
@@ -33,7 +38,7 @@ function ChallengeForm({ existing, close }: { existing?: Challenge; close: () =>
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!valid || busy) return
-    create.mutate({ id, name: name.trim(), description: description.trim(), starts_on: startsOn, duration_days: days, keptPhotos, photos: photos.map(({ file }) => file) }, { onSuccess: close })
+    create.mutate({ id, name: name.trim(), description: description.trim(), starts_on: startsOn, duration_days: days, workout_photo_goal: photoGoal, keptPhotos, photos: photos.map(({ file }) => file) }, { onSuccess: close })
   }
 
   return (
@@ -57,7 +62,14 @@ function ChallengeForm({ existing, close }: { existing?: Challenge; close: () =>
           </div>
           {keptPhotos.length + photos.length < MAX_PHOTOS && <AddSocialPhoto label="Adicionar foto" disabled={busy} onPicking={setPicking}
             onAdd={(file) => setPhotos((current) => [...current, { id: crypto.randomUUID(), file }])} />}
-          <p className={styles.muted}>Cada dia com pelo menos um treino registrado conta uma vez.</p>
+          <fieldset className={styles.goalPicker}>
+            <legend>Meta de fotos de treino por dia</legend>
+            <div>{[1, 2, 3].map((amount) => <label key={amount} className={styles.goalOption}>
+              <input type="radio" name="workout-photo-goal" checked={photoGoal === amount} onChange={() => setPhotoGoal(amount)} />
+              <Camera size={18} aria-hidden="true" />
+              {amount} {amount === 1 ? 'foto' : 'fotos'}
+            </label>)}</div>
+          </fieldset>
         </fieldset>
         {create.isError && <p className={styles.error} role="alert">{create.error.message}</p>}
         <button className={styles.primary} type="submit" disabled={busy || !valid}>
@@ -68,53 +80,111 @@ function ChallengeForm({ existing, close }: { existing?: Challenge; close: () =>
   )
 }
 
-function ChallengeCard({ challenge, featured, detail = false }: { challenge: Challenge; featured: boolean; detail?: boolean }) {
+function ChallengeCover({ challenge }: { challenge: Challenge }) {
+  const today = parseDate(challengeCalendar.format(new Date()))
+  const start = parseDate(challenge.starts_on)
+  const photos = challenge.photo_urls ?? []
+  const day = Math.round((today.getTime() - start.getTime()) / 86400000) + 1
+  const phase = day < 1 ? 'Em breve' : challenge.closed ? 'Encerrado' : 'Dia ' + day + ' de ' + challenge.duration_days
+  return <div className={styles.challengeCover}>
+    {photos[0] ? <img src={photos[0]} alt="Capa do desafio" loading="lazy" /> : <Trophy size={42} aria-hidden="true" />}
+    <span><Trophy size={14} aria-hidden="true" /> {phase}</span>
+  </div>
+}
+
+function ChallengeMeta({ challenge }: { challenge: Challenge }) {
+  const range = formatDate(parseDate(challenge.starts_on)) + ' a ' + formatDate(addDays(parseDate(challenge.ends_on), -1))
+  return <div className={styles.challengeMeta}>
+    <span><CalendarDays size={15} /> {range}</span>
+    <span><UsersRound size={15} /> {challenge.participant_count} {challenge.participant_count === 1 ? 'participante' : 'participantes'}</span>
+  </div>
+}
+
+function ChallengeCard({ challenge, featured }: { challenge: Challenge; featured: boolean }) {
+  return <li className={styles.challengeTile} data-featured={featured || undefined}>
+    <Link to={'/feed/challenges/' + challenge.id} viewTransition>
+      <ChallengeCover challenge={challenge} />
+      <div className={styles.challengeBody}>
+        <h2>{challenge.name}</h2>
+        <ChallengeMeta challenge={challenge} />
+        {challenge.joined && <span className={styles.memberStatus}><Check size={16} /> Você está participando</span>}
+      </div>
+    </Link>
+  </li>
+}
+
+function ChallengeDetail({ challenge }: { challenge: Challenge }) {
+  const { user } = useAuth()
+  const device = useDevice()
   const membership = useChallengeMembership(challenge.id)
   const remove = useDeleteChallenge()
+  const back = useBackNavigation('/?tab=feed&section=challenges')
   const confirmation = useConfirmation()
   const [editing, setEditing] = useState(false)
-  const range = formatDate(parseDate(challenge.starts_on)) + ' a ' + formatDate(addDays(parseDate(challenge.ends_on), -1))
-  const progress = Math.min(challenge.active_days, challenge.duration_days)
+  const [notice, setNotice] = useState('')
+  const ranking = useGroupRanking('challenge', challenge.joined ? challenge.id : undefined)
+  const personal = ranking.data?.find((person) => person.user_id === user?.id)
+  const goal = challenge.workout_photo_goal ?? 1
+  const today = challengeCalendar.format(new Date())
+  const underway = !challenge.closed && today >= challenge.starts_on
+  const photosToday = Math.min(personal?.today_photos ?? 0, goal)
 
-  return (
-    <li className={styles.challenge} data-featured={featured || undefined}>
-      <Trophy size={21} aria-hidden="true" />
-      <div className={styles.challengeInfo}>
-        <div className={styles.challengeHeading}>
-          <h2>{detail ? challenge.name : <Link to={`/feed/challenges/${challenge.id}`}>{challenge.name}</Link>}</h2>
-          {challenge.closed ? <small>Encerrado</small> : challenge.is_creator ? <small>Criado por você</small>
-            : challenge.joined && <small>Participando</small>}
-        </div>
-        {!!challenge.photo_urls?.length && <div className={styles.previews}>
-          {challenge.photo_urls.map((url, index) => <img key={url} className={styles.challengePhoto} loading="lazy" src={url} alt={'Foto ' + (index + 1) + ' do desafio'} />)}
-        </div>}
-        {challenge.is_creator && <div className={styles.challengeMeta}>
-          <button type="button" className={styles.secondary} onClick={() => setEditing(true)} disabled={remove.isPending}><Pencil size={15} /> Editar</button>
-          <button type="button" className={styles.secondary} disabled={remove.isPending} onClick={() => confirmation.ask({
-            title: 'Excluir este desafio?', description: 'A exclusão também remove as participações e as fotos deste desafio.',
-            confirmLabel: 'Excluir desafio', danger: true, onConfirm: () => remove.mutate(challenge.id),
-          })}><Trash2 size={15} /> Excluir</button>
-        </div>}
-        {remove.isError && <p role="alert" className={styles.error}>{remove.error.message}</p>}
-        {confirmation.dialog}
-        {editing && <ChallengeForm existing={challenge} close={() => setEditing(false)} />}
+  async function invite() {
+    setNotice('')
+    try {
+      const url = new URL('/feed/challenges/' + challenge.id, publicAppOrigin()).href
+      if (device) await device.shareText(challenge.name, url)
+      else if (navigator.share) await navigator.share({ title: challenge.name, url })
+      else { await navigator.clipboard.writeText(url); setNotice('Link copiado.') }
+    } catch (error) {
+      if (!(error instanceof Error && error.name === 'AbortError')) setNotice('Não foi possível compartilhar o desafio.')
+    }
+  }
+
+  return <>
+    <article className={styles.challengeTile}>
+      <ChallengeCover challenge={challenge} />
+      <div className={styles.challengeBody}>
+        <h1>{challenge.name}</h1>
+        <ChallengeMeta challenge={challenge} />
+        {challenge.joined && <span className={styles.memberStatus}><Check size={17} /> Você está participando{personal ? ' · ' + personal.position + 'º lugar' : ''}</span>}
         {challenge.description && <p>{challenge.description}</p>}
-        <div className={styles.challengeMeta}>
-          <span><CalendarDays size={15} /> {range}</span>
-          <span><UsersRound size={15} /> {challenge.participant_count} {challenge.participant_count === 1 ? 'participante' : 'participantes'}</span>
-        </div>
-        {challenge.joined && <div>
-          <small>{progress} de {challenge.duration_days} {challenge.duration_days === 1 ? 'dia' : 'dias'} em movimento</small>
-          <progress aria-label={'Progresso no desafio ' + challenge.name} max={challenge.duration_days} value={progress} />
+        {(challenge.photo_urls?.length ?? 0) > 1 && <div className={styles.challengeGallery}>
+          {challenge.photo_urls?.slice(1).map((url, index) => <img key={url} src={url} alt={'Foto adicional ' + (index + 1) + ' do desafio'} loading="lazy" />)}
         </div>}
-        {!challenge.closed && !challenge.is_creator && <button type="button" className={challenge.joined ? styles.secondary : styles.primary}
-          disabled={membership.isPending} onClick={() => membership.mutate(!challenge.joined)}>
-          {challenge.joined ? 'Sair do desafio' : 'Entrar no desafio'}
-        </button>}
-        {membership.isError && <p role="alert" className={styles.error}>{membership.error.message}</p>}
       </div>
-    </li>
-  )
+    </article>
+    {challenge.joined && <section className={styles.challengeGoals}>
+      <header><h2>{underway ? 'Metas de hoje' : 'Meta diária'}</h2>{personal && <small>{personal.active_days}/{challenge.duration_days} dias concluídos</small>}</header>
+      <div className={styles.goalProgress}><span><Camera size={18} /> Fotos de treino</span>
+        <strong>{underway && personal ? photosToday + '/' + goal : goal + (goal === 1 ? ' foto' : ' fotos')}</strong>
+      </div>
+      {underway && personal && <progress value={photosToday} max={goal} aria-label="Progresso da meta de fotos de treino" />}
+      <p>Para o dia contar, adicione {goal === 1 ? '1 foto' : goal + ' fotos'} a treinos registrados no mesmo dia, após entrar no desafio.</p>
+      {underway && <Link to="/workouts" className={styles.secondary}>Ir para meus treinos</Link>}
+    </section>}
+    <GroupRanking kind="challenge" id={challenge.id} days={challenge.duration_days} />
+    {challenge.is_creator && <section aria-label="Gerenciar desafio" className={styles.challengeMeta}>
+      <button type="button" className={styles.secondary} onClick={() => setEditing(true)} disabled={remove.isPending}><Pencil size={15} /> Editar desafio</button>
+      <button type="button" className={styles.secondary} disabled={remove.isPending} onClick={() => confirmation.ask({
+        title: 'Excluir este desafio?', description: 'A exclusão também remove as participações e as fotos deste desafio.',
+        confirmLabel: 'Excluir desafio', danger: true, onConfirm: () => remove.mutate(challenge.id, { onSuccess: back }),
+      })}><Trash2 size={15} /> Excluir desafio</button>
+    </section>}
+    {challenge.joined && !challenge.is_creator && !challenge.closed && <button type="button" className={styles.leave}
+      disabled={membership.isPending} onClick={() => confirmation.ask({
+        title: 'Sair do desafio?', description: 'Se entrar de novo, seu progresso contará a partir da nova entrada.',
+        confirmLabel: 'Sair do desafio', danger: true, onConfirm: () => membership.mutate(false),
+      })}>Sair do desafio</button>}
+    <footer className={styles.challengeFooter}>
+      {notice && <p role="status">{notice}</p>}
+      {(membership.isError || remove.isError) && <p role="alert" className={styles.error}>{(membership.error ?? remove.error)?.message}</p>}
+      {challenge.joined ? <button type="button" className={styles.primary} onClick={() => void invite()}><Share2 size={17} /> Convidar amigos</button>
+        : !challenge.closed && <button type="button" className={styles.primary} disabled={membership.isPending} onClick={() => membership.mutate(true)}><Trophy size={17} /> Participar do desafio</button>}
+    </footer>
+    {confirmation.dialog}
+    {editing && <ChallengeForm existing={challenge} close={() => setEditing(false)} />}
+  </>
 }
 
 export function ChallengePage() {
@@ -122,15 +192,14 @@ export function ChallengePage() {
   const back = useBackNavigation('/?tab=feed&section=challenges')
   const query = useChallenges(id)
   const challenge = query.data?.pages[0]?.find((item) => item.id === id)
-  return <main className={styles.standalone}>
+  return <main className={styles.standalone + ' ' + styles.challengePage}>
     <header className={styles.detailHeader}>
       <button className={workouts.back} type="button" onClick={back} aria-label="Voltar"><ArrowLeft size={20} /></button>
-      <h1>Desafio</h1>
+      <span>Desafio</span>
     </header>
     {query.isPending ? <p role="status">Carregando desafio…</p>
       : query.isError ? <p role="alert">Não foi possível carregar o desafio. <button type="button" onClick={() => query.refetch()}>Tentar novamente</button></p>
-        : challenge ? <ul className={styles.challengeList}><ChallengeCard challenge={challenge} featured detail /></ul>
-          : <p>Este desafio está indisponível.</p>}
+        : challenge ? <ChallengeDetail key={challenge.id} challenge={challenge} /> : <p>Este desafio está indisponível.</p>}
   </main>
 }
 

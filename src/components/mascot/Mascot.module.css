@@ -2,10 +2,15 @@
 .float { width: 100%; height: 100%; animation: float 4s ease-in-out infinite; }
 .svg { display: block; width: 100%; height: 100%; overflow: visible; transform-origin: center; }
 .body { transform-origin: 50% 51%; animation: breathe 3.4s ease-in-out infinite; }
-.soma { fill: #ffffff; stroke: #000000; stroke-width: 2.3; stroke-linejoin: round; }
-.nucleus, .cellDetails { fill: #000000; }
-.faceLine { fill: none; stroke: #ffffff; stroke-width: 2.5; stroke-linecap: round; }
-.signal { stroke: #000000; stroke-width: 2.4; stroke-dasharray: 9 100; stroke-dashoffset: 10; opacity: 0; animation: transmit 3.6s ease-in-out infinite; }
+.soma { fill: #ffffff; stroke: var(--neural-outline, #e6eddb); stroke-width: 2.4; stroke-linejoin: round; }
+:global([data-theme="light"]) .root { --neural-outline: #818a68; }
+.nucleus { fill: #cbfc55; stroke: #a6d232; stroke-width: 2; }
+.highlight { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; opacity: .65; }
+.cellDetails { fill: #a6d232; opacity: .48; }
+.cheek { fill: #fff; opacity: .7; }
+.eye { fill: #1e2912; }
+.faceLine { fill: none; stroke: #1e2912; stroke-width: 3.4; stroke-linecap: round; }
+.signal { stroke: #9fc630; stroke-width: 2.5; stroke-dasharray: 24 100; stroke-dashoffset: 24; opacity: 0; animation: transmit 3.6s ease-in-out infinite; }
 .signal:nth-child(2) { animation-delay: .44s; }
 .signal:nth-child(3) { animation-delay: .82s; }
 .look { transform: translateX(calc(var(--look, 0) * 2px)); transition: transform 180ms ease-out; }

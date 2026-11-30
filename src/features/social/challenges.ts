@@ -15,6 +15,7 @@ export interface Challenge {
   joined: boolean
   is_creator: boolean
   closed: boolean
+  workout_photo_goal?: number
   photo_urls?: string[]
 }
 
@@ -40,7 +41,7 @@ export function useSaveChallenge(existing?: Challenge) {
   const { user } = useAuth()
   const cache = useQueryClient()
   return useMutation({
-    mutationFn: async (challenge: { id: string; name: string; description: string; starts_on: string; duration_days: number; keptPhotos: string[]; photos: File[] }) => {
+    mutationFn: async (challenge: { id: string; name: string; description: string; starts_on: string; duration_days: number; workout_photo_goal: number; keptPhotos: string[]; photos: File[] }) => {
       if (!user) throw new Error('Entre novamente para criar o desafio.')
       const { id, keptPhotos, photos, ...fields } = challenge
       const { data, cleanUp } = await withSocialPhotos(user.id, id, photos, async (urls) => {
@@ -57,7 +58,7 @@ export function useSaveChallenge(existing?: Challenge) {
       await cleanUp(data?.photo_urls ?? [])
       await removeSocialPhotos(user.id, id, (existing?.photo_urls ?? []).filter((url) => !data?.photo_urls.includes(url)))
     },
-    onSuccess: () => cache.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['social'] }),
   })
 }
 
@@ -72,7 +73,7 @@ export function useDeleteChallenge() {
       if (error) throw new Error('Não foi possível excluir o desafio.')
       await removeSocialPhotos(user.id, id, data.photo_urls)
     },
-    onSuccess: () => cache.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['social'] }),
   })
 }
 
@@ -88,6 +89,6 @@ export function useChallengeMembership(challengeId: string) {
         : await supabase.from('workout_challenge_members').delete().eq('challenge_id', challengeId).eq('user_id', user.id)
       if (error) throw new Error('Não foi possível atualizar sua participação. Tente novamente.')
     },
-    onSuccess: () => cache.invalidateQueries({ queryKey: KEY }),
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['social'] }),
   })
 }

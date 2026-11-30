@@ -69,9 +69,16 @@ test('empty and out-of-range sets do not save or silently become ten', async ({ 
 
 test('tapping a routine previews its exercises and leaves the workout unstarted', async ({ page }) => {
   let starts = 0
+  const plan = structuredClone(routine)
+  let saved
   await page.route('**/rest/v1/workout_routines?*', (route) => route.fulfill({
-    json: new URL(route.request().url()).searchParams.has('id') ? routine : [routine],
+    json: new URL(route.request().url()).searchParams.has('id') ? plan : [plan],
   }))
+  await page.route('**/rest/v1/routine_exercises?*', (route) => {
+    saved = route.request().postDataJSON()
+    Object.assign(plan.routine_exercises[0], saved)
+    return route.fulfill({ json: { id: plan.routine_exercises[0].id } })
+  })
   await page.route('**/rest/v1/workouts?*', (route) => {
     if (route.request().method() === 'POST') starts += 1
     const url = new URL(route.request().url())
@@ -93,6 +100,15 @@ test('tapping a routine previews its exercises and leaves the workout unstarted'
   await page.getByRole('button', { name: 'Repetições', exact: true }).click()
   await expect(page.getByText('8 reps')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Iniciar treino' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Editar rotina' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Detalhes de Supino salvo' })).toHaveAttribute('href', '/workouts/exercises/' + exercise.id)
+  await page.getByRole('button', { name: 'Ajustar Supino salvo' }).click()
+  await page.getByRole('textbox', { name: 'Séries' }).fill('4')
+  await page.getByRole('button', { name: /Tempo de descanso/ }).click()
+  await page.getByRole('button', { name: '2 min', exact: true }).click()
+  await page.getByRole('button', { name: 'Salvar ajustes' }).click()
+  await expect(page.getByText('4 séries · 2 min de descanso')).toBeVisible()
+  expect(saved).toEqual({ target_sets: 4, rest_seconds: 120 })
   expect(starts).toBe(0)
 })
 
@@ -219,6 +235,13 @@ test('finished workouts share outside Hebbian and photo removal updates the feed
     workout.ended_at = new Date().toISOString()
     return route.fulfill({ json: workout.photo_urls })
   })
+  await page.route('**/rest/v1/rpc/append_finished_workout_photo', (route) => {
+    const input = route.request().postDataJSON()
+    expect(input.session_id).toBe(workout.id)
+    workout.photo_urls.push(input.new_photo)
+    workout.photo_url ??= input.new_photo
+    return route.fulfill({ json: workout.photo_urls })
+  })
   await page.route('**/rest/v1/rpc/remove_finished_workout_photo', (route) => {
     expect(route.request().postDataJSON()).toEqual({ session_id: workout.id, photo_url_to_remove: workout.photo_url })
     workout.photo_urls = []
@@ -267,7 +290,15 @@ test('finished workouts share outside Hebbian and photo removal updates the feed
   await expect(page.getByRole('img', { name: 'Foto 1 do treino' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Continuar' }).click()
   await expect(page.getByRole('img', { name: 'Foto 1 da publicação' })).toHaveCount(0)
-  await expect(page.getByRole('link', { name: 'Ver treino completo: Treino registrado' })).toBeVisible()
+  await page.goto('/workouts/summary/logged')
+  await page.getByRole('button', { name: 'Adicionar foto', exact: true }).click()
+  const chooser = page.waitForEvent('filechooser')
+  await page.getByRole('button', { name: 'Escolher da galeria' }).click()
+  await (await chooser).setFiles({ name: 'treino.gif', mimeType: 'image/gif', buffer: gif })
+  await expect(page.getByRole('img', { name: 'Foto 1 do treino' })).toBeVisible()
+  expect(uploads).toBe(2)
+  await page.getByRole('button', { name: 'Continuar' }).click()
+  await expect(page.getByRole('img', { name: 'Foto 1 da publicação' })).toBeVisible()
 })
 
 test('saved exercises show GIFs and broken URLs recover or show an explicit fallback', async ({ page }) => {

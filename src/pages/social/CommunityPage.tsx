@@ -8,6 +8,7 @@ import { useAuth } from '../../features/auth/useAuth'
 import { communityCategories, memberCount, useCommunity, useCommunityBlocks, useModerateCommunityMember, useCommunityMembers, useCommunityMembership, useDeleteCommunity } from '../../features/social/communities'
 import type { Profile } from '../../features/social/queries'
 import { publicAppOrigin, useDevice } from '../../expo/device'
+import GroupRanking from './GroupRanking'
 import styles from './Social.module.css'
 
 function Person({ profile, host }: { profile: Profile; host?: boolean }) {
@@ -89,6 +90,7 @@ export default function CommunityPage() {
           {shared && <small role="status">{shared}</small>}
           {membership.isError && <p role="alert" className={styles.error}>{membership.error.message}</p>}
         </section>
+        {community.joined && <GroupRanking kind="community" id={community.id} days={28} />}
         {owned && <section className={styles.section} aria-label="Gerenciar comunidade">
           <h2>Gerenciar comunidade</h2>
           <Link className={styles.secondary} to={`/feed/communities/${community.id}/edit`}><Pencil size={16} /> Editar comunidade</Link>

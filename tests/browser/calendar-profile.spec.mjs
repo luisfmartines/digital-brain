@@ -544,6 +544,7 @@ test('Expo WebView keeps the home dashboard within the screen with all modules e
   await expect(mascotShortcut).toBeVisible()
   await expect(mascotShortcut).toHaveCSS('width', '82px')
   await expect(mascotShortcut.locator('svg path[class*="soma"]').first()).toHaveCSS('fill', 'rgb(255, 255, 255)')
+  await expect(mascotShortcut.locator('svg path[class*="nucleus"]')).toHaveCSS('fill', 'rgb(203, 252, 85)')
   expect(await page.evaluate(() => {
     document.scrollingElement.scrollLeft = 500
     return window.scrollX
@@ -562,7 +563,7 @@ test('Neural keeps Enter as a newline and sends the draft only on submit', async
   const send = page.getByRole('button', { name: 'Enviar', exact: true })
   await expect(composer).toHaveAttribute('enterkeyhint', 'enter')
   await expect(mascot).toHaveCSS('fill', 'rgb(255, 255, 255)')
-  await expect(page.locator('header svg path[class*="nucleus"]')).toHaveCSS('fill', 'rgb(0, 0, 0)')
+  await expect(page.locator('header svg path[class*="nucleus"]')).toHaveCSS('fill', 'rgb(203, 252, 85)')
   await expect(send).toHaveCSS('color', 'rgb(203, 252, 85)')
   await page.getByRole('button', { name: 'Gastei R$ 35 no Uber' }).click()
   await expect(composer).toHaveValue('Gastei R$ 35 no Uber')

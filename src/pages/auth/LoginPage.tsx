@@ -5,6 +5,7 @@ import {
   LogIn, RefreshCw, ShieldCheck, User, UserPlus,
 } from 'lucide-react'
 import { createBrowserEmailAuth, supabase } from '../../lib/supabase'
+import { readExpoGoogleLogin, startExpoGoogleLogin, type GoogleAttempt } from '../../features/auth/googleSignIn'
 import { PASSWORD_RULES, passwordStrength } from '../../features/auth/password'
 import { AUTH_REDIRECT, publicAppOrigin, useDevice } from '../../expo/device'
 import { handleAuthReturn } from '../../expo/authReturn'
@@ -39,6 +40,42 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
   const [info, setInfo] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [oauthBusy, setOauthBusy] = useState(false)
+  const [googleAttempt, setGoogleAttempt] = useState<GoogleAttempt | null>(null)
+
+  useEffect(() => {
+    if (!googleAttempt) return
+    let stopped = false
+    let timeout: number | undefined
+
+    async function check() {
+      if (stopped || !googleAttempt) return
+      if (Date.now() >= googleAttempt.expires) {
+        setGoogleAttempt(null)
+        setInfo(null)
+        setError('O login do Google expirou. Tente novamente.')
+        return
+      }
+
+      let code: string | null = null
+      try { code = await readExpoGoogleLogin(googleAttempt) } catch { /* A conexão pode voltar ao retomar o app. */ }
+      if (stopped) return
+      if (!code) { timeout = window.setTimeout(() => void check(), 2500); return }
+
+      setOauthBusy(true)
+      try {
+        const { error } = await supabase.auth.exchangeCodeForSession(code)
+        if (error) throw error
+      } catch {
+        if (!stopped) setError('Não foi possível concluir o login do Google. Tente novamente.')
+      } finally {
+        if (!stopped) { setGoogleAttempt(null); setInfo(null); setOauthBusy(false) }
+      }
+    }
+
+    timeout = window.setTimeout(() => void check(), 1000)
+    return () => { stopped = true; window.clearTimeout(timeout) }
+  }, [googleAttempt])
 
   const signup = mode === 'signup'
   const strength = passwordStrength(password)
@@ -71,12 +108,14 @@ export default function LoginPage() {
 
   function switchMode(next: Mode) {
     setMode(next)
+    setGoogleAttempt(null)
     setError(null)
     setInfo(null)
   }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if (busy || oauthBusy || googleAttempt) return
     setError(null)
     setInfo(null)
 
@@ -116,13 +155,17 @@ export default function LoginPage() {
   }
 
   async function handleGoogle() {
-    if (device?.isExpoGo) {
-      setError(null)
-      setInfo('Entre com e-mail e senha no Expo Go. Se sua conta é do Google, informe o mesmo e-mail e use “Esqueceu a senha?” para criar uma senha.')
-      return
-    }
-    const redirectTo = device ? `${AUTH_REDIRECT}/oauth` : window.location.origin
+    setError(null)
+    setInfo(null)
+    setOauthBusy(true)
     try {
+      if (device?.isExpoGo) {
+        const attempt = await startExpoGoogleLogin(device.openLink)
+        setGoogleAttempt(attempt)
+        setInfo('Entre com o Google no navegador e volte ao Hebbian para continuar.')
+        return
+      }
+      const redirectTo = device ? AUTH_REDIRECT + '/oauth' : new URL('/', window.location.origin).href
       const { data, error: authError } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: { redirectTo, skipBrowserRedirect: !!device },
@@ -134,6 +177,8 @@ export default function LoginPage() {
       }
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Não foi possível entrar com o Google.')
+    } finally {
+      setOauthBusy(false)
     }
   }
 
@@ -284,14 +329,14 @@ export default function LoginPage() {
           {error && <p className={styles.error}>{error}</p>}
           {info && <p className={styles.info}>{info}</p>}
 
-          <button className={styles.primary} type="submit" disabled={busy || (signup && !canSignup)}>
+          <button className={styles.primary} type="submit" disabled={busy || oauthBusy || !!googleAttempt || (signup && !canSignup)}>
             {busy ? 'Aguarde…' : signup ? 'Criar conta' : 'Entrar'} <ArrowRight size={16} />
           </button>
         </form>
 
         <div className={styles.divider}><span>OU CONTINUE COM</span></div>
 
-        <button type="button" className={styles.google} onClick={handleGoogle}>
+        <button type="button" className={styles.google} disabled={busy || oauthBusy || !!googleAttempt} onClick={handleGoogle}>
           <GoogleG />
           <span className={styles.googleText}>
             <strong>Continuar com Google</strong>
@@ -299,6 +344,8 @@ export default function LoginPage() {
           </span>
           <ChevronRight size={16} />
         </button>
+        {googleAttempt && <button className={styles.link} type="button" disabled={oauthBusy}
+          onClick={() => { setGoogleAttempt(null); setInfo(null) }}>Cancelar login com Google</button>}
         {!signup && (
           <p className={styles.sync}><RefreshCw size={12} /> Sincroniza perfil e foto da conta Google automaticamente</p>
         )}

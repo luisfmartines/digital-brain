@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Dumbbell, Layers, Plus, Timer, Trophy, Zap } from 'lucide-react'
-import Avatar from '../../components/ui/Avatar'
+import { useNavigate } from 'react-router-dom'
+import { ChevronLeft, ChevronRight, Dumbbell, Layers, Plus, Timer, Zap } from 'lucide-react'
+import PodiumRanking from '../../components/ui/PodiumRanking'
 import { useAuth } from '../../features/auth/useAuth'
-import { useLeaderboard, type Rival } from '../../features/social/queries'
+import { useLeaderboard } from '../../features/social/queries'
 import { useRoutines, useStartWorkout } from '../../features/workouts/queries'
 import { fmtNum } from '../../features/workouts/utils'
 import { addDays, startOfWeek } from '../../lib/date'
@@ -27,32 +27,6 @@ export default function RankingView() {
   const board = useLeaderboard(weekStart)
   const sorted = [...(board.data ?? [])].sort((a, b) => b[metric.id] - a[metric.id])
   const position = sorted.findIndex((athlete) => athlete.user_id === user?.id) + 1
-  const podium = [2, 1, 3].filter((place) => place <= sorted.length)
-
-  function renderAthlete(athlete: Rival, place: number) {
-    const onPodium = place <= 3
-    const leader = place === 1
-    const name = athlete.display_name ?? athlete.username ?? 'Atleta'
-    const own = athlete.user_id === user?.id
-    return <li key={athlete.user_id} value={place} className={styles.athlete} data-leader={leader || undefined}>
-      <Link to={own ? '/profile' : '/profiles/' + athlete.user_id} viewTransition>
-        <span className={styles.position} aria-label={place + 'º lugar'}>
-          {leader && <Trophy size={13} aria-hidden="true" />}
-          {place}º
-        </span>
-        <Avatar url={athlete.avatar_url} name={athlete.display_name ?? athlete.username} size={leader ? 42 : 38} />
-        <span className={styles.identity}>
-          <strong title={name}>{name}</strong>
-          {own ? <small>Você</small> : !onPodium && athlete.username && <small>@{athlete.username}</small>}
-        </span>
-        <span className={styles.score}>
-          <strong>{fmtNum(athlete[metric.id])} <small>{metric.unit}</small></strong>
-          <span><Zap size={12} aria-hidden="true" /> +{fmtNum(athlete.xp)} XP</span>
-        </span>
-      </Link>
-    </li>
-  }
-
   return <section className={styles.board} aria-labelledby="ranking-title">
     <header className={styles.header}>
       <div><h1 id="ranking-title">Classificação semanal</h1><p>{sorted.length} {sorted.length === 1 ? 'atleta' : 'atletas'} no seu círculo</p></div>
@@ -72,14 +46,9 @@ export default function RankingView() {
     {board.isPending ? <p className={styles.state} role="status">Carregando classificação…</p>
       : board.isError ? <p className={styles.state} role="alert">Não foi possível carregar a classificação. <button type="button" onClick={() => board.refetch()}>Tentar novamente</button></p>
       : sorted.length === 0 ? <p className={styles.state}>Nenhum treino registrado no seu círculo nesta semana.</p>
-      : <>
-        <ol className={styles.podium} aria-label="Pódio">
-          {podium.map((place) => renderAthlete(sorted[place - 1], place))}
-        </ol>
-        {sorted.length > 3 && <ol className={styles.list} start={4} aria-label="Demais posições">
-          {sorted.slice(3).map((athlete, index) => renderAthlete(athlete, index + 4))}
-        </ol>}
-      </>}
+      : <PodiumRanking rows={sorted} userId={user?.id}
+        score={(athlete) => <>{fmtNum(athlete[metric.id])} <small>{metric.unit}</small></>}
+        detail={(athlete) => <><Zap size={12} aria-hidden="true" /> +{fmtNum(athlete.xp)} XP</>} />}
     {!!position && <footer className={styles.footer}>
       <span>Sua posição <strong>{position}º</strong></span>
       <button type="button" disabled={start.isPending || routines.isPending}

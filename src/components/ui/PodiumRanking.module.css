@@ -1,0 +1,31 @@
+.list { display: grid; gap: 9px; }
+.list, .podium { list-style: none; padding: 0; margin: 0; }
+.podium { display: flex; align-items: flex-end; justify-content: center; gap: 7px; padding-top: 3px; }
+.podium .athlete { flex: 1 1 0; max-width: calc((100% - 14px) / 3); min-width: 0; border-radius: 15px; }
+.podium .athlete a {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 42px 2.1rem auto;
+  justify-items: center;
+  gap: 4px;
+  min-height: 143px;
+  padding: 8px 5px;
+  text-align: center;
+}
+.podium .athlete[data-leader] { border-color: color-mix(in srgb, var(--color-secondary) 46%, var(--color-border)); }
+.podium [data-leader] a { padding-top: 18px; }
+.podium .position { display: inline-flex; align-items: center; gap: 4px; font-size: .76rem; font-weight: 750; }
+.podium .identity { width: 100%; min-height: 100%; align-content: center; }
+.podium .identity strong { font-size: .82rem; }
+.podium .score { justify-items: center; text-align: center; white-space: normal; width: 100%; }
+.podium .score strong { font-size: clamp(.77rem, 2.8vw, .93rem); overflow-wrap: anywhere; }
+.podium .score small { white-space: nowrap; }
+.athlete { border: 1px solid var(--color-border); border-radius: 17px; background: var(--color-surface); }
+.athlete a { display: grid; grid-template-columns: 25px 38px minmax(0, 1fr) auto; align-items: center; gap: clamp(5px, 2vw, 10px); padding: 11px 10px; color: var(--color-text); text-decoration: none; border-radius: inherit; }
+.position { display: grid; place-items: center; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.athlete[data-leader] .position, .score > span { color: var(--color-secondary); }
+.identity, .score { display: grid; min-width: 0; gap: 2px; }
+.identity strong, .identity small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.identity strong, .score strong { font-size: .9rem; }
+.identity small, .score small { color: var(--color-text-muted); font-size: .73rem; }
+.score { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.score > span { display: inline-flex; align-items: center; justify-content: flex-end; gap: 3px; font-size: .72rem; font-weight: 700; }

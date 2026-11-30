@@ -32,7 +32,7 @@ test.beforeEach(async ({ page }) => {
   const challenges = [{
     id: challengeId, name: 'Treine durante 7 dias', description: 'Registre um treino por dia.',
     starts_on: '2026-11-28', ends_on: '2026-12-05', duration_days: 7,
-    participant_count: 1, active_days: 0, joined: false, is_creator: false, closed: false,
+    participant_count: 1, active_days: 0, workout_photo_goal: 2, joined: false, is_creator: false, closed: false,
   }]
   await page.route('https://*.supabase.co/**', async (route) => {
     const req = route.request()
@@ -79,6 +79,12 @@ test.beforeEach(async ({ page }) => {
     }
     if (name === 'leaderboard_week') body = [{ user_id: userId, workouts: 1, minutes: 38, volume_kg: 0 }]
     if (name === 'list_workout_challenges_with_photos') body = challenges
+    if (name === 'community_streak_ranking') body = [{ user_id: hostId, display_name: 'Marina', streak: 3, active_days: 6, position: 1 }]
+    if (name === 'challenge_photo_ranking') {
+      const challenge = challenges.find(({ id }) => id === req.postDataJSON().target)
+      body = [{ user_id: hostId, display_name: 'Marina', streak: 2, active_days: 3, position: 1 }]
+      if (challenge?.joined) body.push({ user_id: userId, display_name: 'Alex', streak: 0, active_days: 0, today_photos: 1, position: 2 })
+    }
     if (name === 'workout_challenges' && method === 'POST') {
       const input = req.postDataJSON()
       challenges.unshift({
@@ -232,15 +238,20 @@ test('publishes a workout with its modality in the header from the fixed feed ac
 test('lists user-created challenges, supports joining and leaving, and creates one with a fixed action', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Seções do feed' }).getByRole('link', { name: 'Desafios' }).click()
   await expect(page.getByRole('navigation', { name: 'Seções do feed' }).getByRole('link', { name: 'Desafios' })).toHaveCSS('color', 'rgb(255, 255, 255)')
-  const challenge = page.getByRole('listitem').filter({ hasText: 'Treine durante 7 dias' })
-  await challenge.getByRole('button', { name: 'Entrar no desafio' }).click()
-  await expect(challenge.getByRole('progressbar')).toHaveAttribute('value', '1')
-  await expect(challenge.getByText('2 participantes')).toBeVisible()
-  await challenge.getByRole('button', { name: 'Sair do desafio' }).click()
-  await expect(challenge.getByRole('button', { name: 'Entrar no desafio' })).toBeVisible()
-  await challenge.getByRole('link', { name: 'Treine durante 7 dias' }).click()
+  await page.getByRole('link', { name: /Treine durante 7 dias/ }).click()
   await expect(page).toHaveURL('/feed/challenges/' + challengeId)
   await expect(page.getByRole('heading', { name: 'Treine durante 7 dias' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Pódio' })).toContainText('Marina')
+  await expect(page.getByRole('heading', { name: 'Metas de hoje' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Participar do desafio' }).click()
+  await expect(page.getByRole('progressbar', { name: 'Progresso da meta de fotos de treino' })).toHaveAttribute('value', '1')
+  await expect(page.getByRole('progressbar', { name: 'Progresso da meta de fotos de treino' })).toHaveAttribute('max', '2')
+  await expect(page.getByRole('list', { name: 'Pódio' })).toContainText('Alex')
+  await expect(page.getByText('2 participantes')).toBeVisible()
+  await page.getByRole('button', { name: 'Sair do desafio' }).click()
+  await page.getByRole('dialog', { name: 'Sair do desafio?' }).getByRole('button', { name: 'Sair do desafio' }).click()
+  await expect(page.getByRole('button', { name: 'Participar do desafio' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Metas de hoje' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Voltar' }).click()
 
   const create = page.getByRole('button', { name: 'Criar desafio' })
@@ -249,20 +260,22 @@ test('lists user-created challenges, supports joining and leaving, and creates o
   const dialog = page.getByRole('dialog', { name: 'Criar desafio' })
   await dialog.getByLabel('Nome do desafio').fill('30 dias em movimento')
   await dialog.getByLabel('Descrição').fill('Um treino por dia, em qualquer modalidade.')
+  await dialog.getByText('2 fotos', { exact: true }).click()
+  await expect(dialog.getByRole('radio', { name: '2 fotos' })).toBeChecked()
   await attachPhoto(page, dialog)
   await dialog.getByRole('button', { name: 'Criar desafio' }).click()
   await expect(page.getByRole('heading', { name: '30 dias em movimento' })).toBeVisible()
-  await expect(page.getByRole('progressbar', { name: 'Progresso no desafio 30 dias em movimento' })).toHaveAttribute('max', '30')
   const own = page.getByRole('listitem').filter({ hasText: '30 dias em movimento' })
-  await expect(own.getByRole('img', { name: 'Foto 1 do desafio' })).toBeVisible()
-  await own.getByRole('button', { name: 'Editar' }).click()
+  await expect(own.getByRole('img', { name: 'Capa do desafio' })).toBeVisible()
+  await own.getByRole('link').click()
+  await page.getByRole('button', { name: 'Editar desafio' }).click()
   const edit = page.getByRole('dialog', { name: 'Editar desafio' })
   await edit.getByLabel('Nome do desafio').fill('Consistência à prova')
   await edit.getByRole('button', { name: 'Salvar alterações' }).click()
-  const updated = page.getByRole('listitem').filter({ hasText: 'Consistência à prova' })
-  await updated.getByRole('button', { name: 'Excluir' }).click()
+  await expect(page.getByRole('heading', { name: 'Consistência à prova' })).toBeVisible()
+  await page.getByRole('button', { name: 'Excluir desafio' }).click()
   await page.getByRole('dialog', { name: 'Excluir este desafio?' }).getByRole('button', { name: 'Excluir desafio' }).click()
-  await expect(updated).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Consistência à prova/ })).toHaveCount(0)
 })
 
 test('lists invitations and accepts from the bottom banner', async ({ page }) => {
@@ -343,6 +356,7 @@ test('opens the side menu and creates, joins, and leaves communities', async ({ 
   await expect(page.getByRole('button', { name: 'Excluir comunidade' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Entrar na comunidade' }).click()
   await expect(page.getByText('Você faz parte')).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Pódio' })).toContainText('3 dias seguidos')
   await expect(page.getByText('2 membros · Pública')).toBeVisible()
   await page.getByRole('button', { name: 'Sair da comunidade' }).click()
   await page.getByRole('dialog', { name: 'Sair da comunidade?' }).getByRole('button', { name: 'Sair', exact: true }).click()
@@ -426,6 +440,10 @@ test('publishes a saved routine as Musculação and expands the feed preview', a
   await expect(preview.getByRole('listitem')).toHaveCount(3)
   await preview.getByRole('button', { name: 'Ver mais 2 exercícios' }).click()
   await expect(preview.getByRole('listitem')).toHaveCount(5)
+  await page.getByRole('tab', { name: 'Início', exact: true }).click()
+  const homeFeed = page.getByRole('region', { name: 'Feed', exact: true })
+  await expect(homeFeed.getByText(routine.name, { exact: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Feed', exact: true })).toBeVisible()
 })
 
 test('lets the community owner block and unblock a member', async ({ page }) => {

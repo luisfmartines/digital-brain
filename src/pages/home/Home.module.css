@@ -74,3 +74,8 @@
 .taskList { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
 .taskList button { width: 100%; padding: 8px 10px; }
 .taskList strong { font-size: 13px; }
+
+.card :is(.iconBox, .strip svg, .expand svg, .box svg), .compactGrid .iconBox, .compactGrid svg, .homeFeed svg { color: var(--color-text); }
+.homeFeed { display: grid; min-width: 0; gap: 10px; }
+.homeFeed h2 { margin: 0; font-size: 1.15rem; }
+.homeFeed .sectionRow a { display: inline-flex; align-items: center; gap: 3px; min-height: 44px; color: var(--color-text); text-decoration: none; font-size: .82rem; }

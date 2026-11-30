@@ -14,7 +14,7 @@ const SECTIONS = [
   ['friends', 'Amigos'], ['explore', 'Explorar'], ['communities', 'Comunidades'], ['challenges', 'Desafios'],
 ] as const
 
-function Posts({ explore = false }: { explore?: boolean }) {
+export function Posts({ explore = false }: { explore?: boolean }) {
   const { user } = useAuth()
   const feed = useFeed(undefined, explore ? 'explore' : 'friends')
   if (feed.isPending) return <p className={styles.empty} role="status">Carregando publicações…</p>

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
+import { withSocialPhotos } from '../social/publishing'
 import { useAuth } from '../auth/useAuth'
 import { addDays, startOfWeek } from '../../lib/date'
 import type { LogWorkout } from './stats'
@@ -51,6 +52,22 @@ export function useRoutine(id?: string) {
       if (error) throw error
       return sortRoutine(data as unknown as Routine)
     },
+  })
+}
+
+export function useUpdateRoutineExercise(routineId: string) {
+  const { user } = useAuth()
+  const cache = useQueryClient()
+  return useMutation({
+    mutationKey: ['workouts', 'routine-settings', routineId],
+    mutationFn: async ({ id, sets, rest }: { id: string; sets: number; rest: number }) => {
+      if (!user) throw new Error('Entre novamente para salvar.')
+      const { error } = await supabase.from('routine_exercises')
+        .update({ target_sets: sets, rest_seconds: rest })
+        .eq('id', id).eq('routine_id', routineId).eq('user_id', user.id).select('id').single()
+      if (error) throw new Error('Não foi possível salvar o exercício. Tente novamente.')
+    },
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['workouts'] }),
   })
 }
 
@@ -501,6 +518,26 @@ export function useRemoveFinishedWorkout(workoutId: string, onRemoved: () => voi
         cache.invalidateQueries({ queryKey: ['monthly-activity'] }),
       ])
     },
+  })
+}
+
+export function useAppendFinishedWorkoutPhoto(workoutId: string) {
+  const { user } = useAuth()
+  const cache = useQueryClient()
+  return useMutation({
+    scope: { id: 'workout-session:' + workoutId },
+    mutationFn: async (photo: File) => {
+      if (!user) throw new Error('Entre novamente para adicionar a foto.')
+      const { data, cleanUp } = await withSocialPhotos(user.id, workoutId, [photo], async (urls) => {
+        const { data, error } = await supabase.rpc('append_finished_workout_photo', { session_id: workoutId, new_photo: urls[0] })
+        return { data: data as string[] | null, error }
+      })
+      if (data) await cleanUp(data)
+    },
+    onSuccess: () => Promise.all([
+      cache.invalidateQueries({ queryKey: ['workouts'] }),
+      cache.invalidateQueries({ queryKey: ['social'] }),
+    ]),
   })
 }
 

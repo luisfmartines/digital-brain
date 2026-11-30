@@ -104,3 +104,15 @@
 .mediaCaption strong, .mediaCaption small { display: block; overflow-wrap: anywhere; }
 .mediaCaption small { margin-top: 2px; color: var(--color-text-muted); }
 .mediaCaption > svg { color: var(--color-secondary); flex-shrink: 0; }
+
+.routineStart { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 48px; padding: 8px 16px; border-radius: 14px; border: 0; background: var(--color-primary); color: var(--color-on-primary); font: 800 .92rem var(--font-body); cursor: pointer; }
+.routineStart:disabled { opacity: .55; cursor: default; }
+.exerciseLink { grid-template-columns: 54px minmax(0, 1fr); }
+.exerciseIcon { display: grid; place-items: center; width: 54px; height: 54px; overflow: hidden; border-radius: 12px; color: var(--color-text); background: var(--color-surface-2); }
+.exerciseExpand { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 54px; padding: 4px 0; border: 0; background: none; color: inherit; text-align: start; font: inherit; cursor: pointer; }
+.exerciseExpand > svg { flex: none; color: var(--color-text-muted); }
+.exerciseExpand[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.exerciseEditor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; padding: 12px; margin: 9px 0; border: 1px solid var(--color-border); border-radius: 14px; background: var(--color-surface); }
+.exerciseEditor > :is(label, div) { display: grid; align-content: start; gap: 5px; font-size: .8rem; font-weight: 700; }
+.exerciseEditor input { width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--color-border); border-radius: 10px; color: var(--color-text); background: var(--color-surface-2); font: inherit; }
+.exerciseEditor > :is(button, small) { grid-column: 1 / -1; }
