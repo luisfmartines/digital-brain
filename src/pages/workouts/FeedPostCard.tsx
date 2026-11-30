@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { Heart, MessageCircle, Share2, Sparkles } from 'lucide-react'
+import { Heart, MessageCircle, Share2, Sparkles, Utensils } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import Avatar from '../../components/ui/Avatar'
 import { activityAppearance } from '../../components/ui/activityAppearance'
@@ -54,7 +54,7 @@ export default function PostCard({ post, userId }: { post: FeedPost; userId: str
   }
 
   return (
-    <li className={feedStyles.post}>
+    <li className={feedStyles.post} data-meal={post.kind === 'meal' || undefined}>
       <div className={styles.postHead}>
         {group ? (
           <button type="button" className={styles.groupAvatars} onClick={() => setParticipantsOpen(true)} aria-label="Ver participantes do treino">
@@ -75,6 +75,7 @@ export default function PostCard({ post, userId }: { post: FeedPost; userId: str
         </div>
         {xp > 0 && <span className={feedStyles.xp}><Sparkles size={14} aria-hidden="true" /> +{fmtNum(xp)} XP</span>}
       </div>
+      {post.kind === 'meal' && <div className={feedStyles.mealLabel}><Utensils size={15} aria-hidden="true" /> Refeição</div>}
       {title && <header className={feedStyles.heading}>
         {category === title && !routine ? (
           <h2 className={feedStyles.category} style={categoryStyle}><CategoryIcon size={14} aria-hidden="true" /> {title}</h2>
@@ -107,7 +108,7 @@ export default function PostCard({ post, userId }: { post: FeedPost; userId: str
         {photos.map((url, index) => <img key={url} className={styles.photo} src={url} alt={'Foto ' + (index + 1) + ' da publicação'} loading="lazy" />)}
       </div>}
       <div className={styles.postActions + ' ' + feedStyles.actions}>
-        <button type="button" className={post.liked ? styles.likeOn : ''} onClick={() => like.mutate({ postId: post.id, liked: post.liked, userId })} aria-label="Curtir" aria-pressed={post.liked}><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} /> {post.likes}</button>
+        <button type="button" className={feedStyles.like} onClick={() => like.mutate({ postId: post.id, liked: post.liked, userId })} aria-label="Curtir" aria-pressed={post.liked}><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} /> {post.likes}</button>
         <button type="button" onClick={openComments} aria-label="Comentários"><MessageCircle size={17} /> {post.comments.length}</button>
         <button type="button" onClick={share} aria-label="Compartilhar"><Share2 size={17} /></button>
         {w && <Link to={'/workouts/view/' + w.id} viewTransition aria-label={'Ver treino completo: ' + w.name}>Ver treino</Link>}

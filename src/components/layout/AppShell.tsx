@@ -7,6 +7,7 @@ import CalendarConnectionNotice from './CalendarConnectionNotice'
 import BottomNav from './BottomNav'
 import { mainNavigation } from './navigation'
 import MascotFab from '../mascot/MascotFab'
+import Mascot from '../mascot/Mascot'
 import { useProfile } from '../../features/profile/useProfile'
 import { useActiveWorkout } from '../../features/workouts/useActiveWorkout'
 import { useEnsureWaterHabit } from '../../features/water/queries'
@@ -65,6 +66,7 @@ export default function AppShell() {
   const { data: active } = useActiveWorkout()
   const { scrolledDown, typing } = useHideFabs()
   const [menuOpen, setMenuOpen] = useState(false)
+  const [neuralOpening, setNeuralOpening] = useState(false)
   const swipe = useRef<{ x: number; y: number; id: number } | null>(null)
   const hideFabs = scrolledDown || typing
   useEnsureWaterHabit() // o hábito de água já vem pronto
@@ -77,9 +79,26 @@ export default function AppShell() {
     modules.includes('workouts') && !pathname.startsWith('/workouts') && (ALWAYS_SHOW_WORKOUT_FAB || !!active)
   const fabCount = Number(showAi) + Number(showWorkout)
 
+  function openNeural() {
+    setMenuOpen(false)
+    if (pathname === '/assistant') return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      void navigate('/assistant')
+    } else setNeuralOpening(true)
+  }
+
+  useEffect(() => {
+    if (!neuralOpening) return
+    const timer = window.setTimeout(() => {
+      setNeuralOpening(false)
+      void navigate('/assistant')
+    }, 820)
+    return () => window.clearTimeout(timer)
+  }, [neuralOpening, navigate])
+
   function startSwipe(event: TouchEvent<HTMLDivElement>) {
     swipe.current = null
-    if (event.touches.length !== 1 || typing || (!menuOpen && document.querySelector('dialog[open], [aria-modal="true"]'))) return
+    if (event.touches.length !== 1 || neuralOpening || typing || (!menuOpen && document.querySelector('dialog[open], [aria-modal="true"]'))) return
     const target = event.target
     if (!(target instanceof Element) || target.closest('input, textarea, select, [contenteditable], [data-no-page-swipe]')) return
     for (let element: Element | null = target; element && element !== event.currentTarget; element = element.parentElement) {
@@ -126,7 +145,7 @@ export default function AppShell() {
           <CalendarConnectionNotice />
           <Outlet />
         </main>
-        {showAi && <MascotFab hidden={typing} lifted={showWorkout} />}
+        {showAi && <MascotFab hidden={typing} lifted={showWorkout} onOpen={openNeural} />}
         {showWorkout && (
           <div className={`${styles.fabs} ${(isFeed || pathname !== '/') ? styles.fabsLeft : ''} ${hideFabs ? styles.fabsHidden : ''}`}>
             <Link
@@ -141,7 +160,8 @@ export default function AppShell() {
         )}
         <BottomNav />
       </div>
-      <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
+      <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} onOpenNeural={openNeural} />
+      {neuralOpening && <div className={styles.neuralOpening} role="status" aria-label="Abrindo Neural"><div><Mascot mood="neutro" opening /></div></div>}
     </div>
   )
 }

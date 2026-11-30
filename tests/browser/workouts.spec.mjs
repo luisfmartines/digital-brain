@@ -71,13 +71,20 @@ test('tapping a routine previews its exercises and leaves the workout unstarted'
   let starts = 0
   const plan = structuredClone(routine)
   let saved
+  const alternative = { ...exercise, id: 'alternative-exercise', name: 'Remada de teste' }
+  await page.route('**/rest/v1/exercises?*', (route) => route.fulfill({ json: [alternative] }))
   await page.route('**/rest/v1/workout_routines?*', (route) => route.fulfill({
     json: new URL(route.request().url()).searchParams.has('id') ? plan : [plan],
   }))
   await page.route('**/rest/v1/routine_exercises?*', (route) => {
-    saved = route.request().postDataJSON()
-    Object.assign(plan.routine_exercises[0], saved)
-    return route.fulfill({ json: { id: plan.routine_exercises[0].id } })
+    const row = plan.routine_exercises[0]
+    if (route.request().method() === 'DELETE') plan.routine_exercises = []
+    else {
+      saved = route.request().postDataJSON()
+      if (saved.exercise_id === alternative.id) row.exercise = alternative
+      else Object.assign(row, saved)
+    }
+    return route.fulfill({ json: { id: row.id } })
   })
   await page.route('**/rest/v1/workouts?*', (route) => {
     if (route.request().method() === 'POST') starts += 1
@@ -104,11 +111,22 @@ test('tapping a routine previews its exercises and leaves the workout unstarted'
   await expect(page.getByRole('link', { name: 'Detalhes de Supino salvo' })).toHaveAttribute('href', '/workouts/exercises/' + exercise.id)
   await page.getByRole('button', { name: 'Ajustar Supino salvo' }).click()
   await page.getByRole('textbox', { name: 'Séries' }).fill('4')
-  await page.getByRole('button', { name: /Tempo de descanso/ }).click()
-  await page.getByRole('button', { name: '2 min', exact: true }).click()
+  await page.getByRole('button', { name: /Descanso entre séries/ }).click()
+  await page.getByRole('listbox', { name: 'Duração do descanso' }).getByRole('option', { name: '2 min', exact: true }).click()
+  await page.getByRole('button', { name: 'Aplicar descanso' }).click()
   await page.getByRole('button', { name: 'Salvar ajustes' }).click()
   await expect(page.getByText('4 séries · 2 min de descanso')).toBeVisible()
   expect(saved).toEqual({ target_sets: 4, rest_seconds: 120 })
+  await page.getByRole('button', { name: 'Ajustar Supino salvo' }).click()
+  await page.getByRole('button', { name: 'Substituir', exact: true }).click()
+  await expect(page.getByText('Substituir exercício', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: /^Remada de teste/ }).click()
+  await expect(page.getByRole('button', { name: 'Ajustar Remada de teste' })).toBeVisible()
+  expect(saved).toEqual({ exercise_id: 'alternative-exercise' })
+  await page.getByRole('button', { name: 'Ajustar Remada de teste' }).click()
+  await page.getByRole('button', { name: 'Remover', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Remover exercício?' }).getByRole('button', { name: 'Remover exercício' }).click()
+  await expect(page.getByText('Esta rotina ainda não tem exercícios.')).toBeVisible()
   expect(starts).toBe(0)
 })
 

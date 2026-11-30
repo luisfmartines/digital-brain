@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, PointerEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
 import Mascot from './Mascot'
 import { useMascotMood } from '../../features/assistant/useMascotMood'
 import styles from './MascotFab.module.css'
@@ -61,6 +60,7 @@ function loadRatio(): Ratio | null {
 }
 
 interface Props {
+  onOpen: () => void
   hidden?: boolean // ex.: teclado aberto
   lifted?: boolean // sobe a posição padrão para não ficar em cima do botão de treino
 }
@@ -78,8 +78,7 @@ interface DragState {
   vp: Viewport
 }
 
-export default function MascotFab({ hidden = false, lifted = false }: Props) {
-  const navigate = useNavigate()
+export default function MascotFab({ hidden = false, lifted = false, onOpen }: Props) {
   const { mood, celebrating } = useMascotMood()
   const ref = useRef<HTMLDivElement>(null)
   const drag = useRef<DragState | null>(null)
@@ -121,7 +120,6 @@ export default function MascotFab({ hidden = false, lifted = false }: Props) {
       }
     : { width: SIZE, height: SIZE }
 
-  const openAssistant = () => navigate('/assistant')
 
   function onPointerDown(e: PointerEvent<HTMLDivElement>) {
     if (e.pointerType === 'mouse' && e.button !== 0) return
@@ -182,7 +180,7 @@ export default function MascotFab({ hidden = false, lifted = false }: Props) {
     if (el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId)
 
     if (!d.moved) {
-      if (!cancelled) openAssistant() // toque simples = abrir a IA
+      if (!cancelled) onOpen() // toque simples = abrir a IA
       return
     }
 
@@ -220,7 +218,7 @@ export default function MascotFab({ hidden = false, lifted = false }: Props) {
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      openAssistant()
+      onOpen()
     }
   }
 

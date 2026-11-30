@@ -65,7 +65,7 @@ export default function MonthlyView({ habits, ix, view, setView, onEdit }: Props
         )}
       </div>
 
-      <ShareActivity label="Compartilhar mapa de hábitos" card={{ kind: 'habits',
+      <ShareActivity iconOnly label="Compartilhar mapa de hábitos" card={{ kind: 'habits',
         title: cursor.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
         highlight: month.pct + '%', highlightLabel: `${month.done} de ${month.scheduled} hábitos previstos`,
         map: cells.filter((day) => day.getMonth() === cursor.getMonth()).map((day) => day > today ? -1 : dayLevel(habits, ix, day)),

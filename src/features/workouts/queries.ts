@@ -60,11 +60,12 @@ export function useUpdateRoutineExercise(routineId: string) {
   const cache = useQueryClient()
   return useMutation({
     mutationKey: ['workouts', 'routine-settings', routineId],
-    mutationFn: async ({ id, sets, rest }: { id: string; sets: number; rest: number }) => {
+    mutationFn: async (change: { id: string; sets: number; rest: number } | { id: string; exerciseId: string } | { id: string; remove: true }) => {
       if (!user) throw new Error('Entre novamente para salvar.')
-      const { error } = await supabase.from('routine_exercises')
-        .update({ target_sets: sets, rest_seconds: rest })
-        .eq('id', id).eq('routine_id', routineId).eq('user_id', user.id).select('id').single()
+      const table = supabase.from('routine_exercises')
+      const request = 'remove' in change ? table.delete()
+        : table.update('exerciseId' in change ? { exercise_id: change.exerciseId } : { target_sets: change.sets, rest_seconds: change.rest })
+      const { error } = await request.eq('id', change.id).eq('routine_id', routineId).eq('user_id', user.id).select('id').single()
       if (error) throw new Error('Não foi possível salvar o exercício. Tente novamente.')
     },
     onSuccess: () => cache.invalidateQueries({ queryKey: ['workouts'] }),

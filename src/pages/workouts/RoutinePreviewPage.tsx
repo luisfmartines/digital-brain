@@ -1,14 +1,17 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowLeft, ChevronDown, Clock, Dumbbell, Play } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Clock, Dumbbell, Play, Repeat2, Trash2 } from 'lucide-react'
 import { useIsMutating } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import Splash from '../../components/layout/Splash'
 import ChoiceField from '../../components/ui/ChoiceField'
 import { useRoutine, useRoutineHistory, useStartWorkout, useUpdateRoutineExercise, type RoutineExercise, type RoutineHistoryWorkout } from '../../features/workouts/queries'
 import { parseSetCount } from '../../features/workouts/routineInput'
-import { REST_OPTIONS, restLabel, setTypeOf } from '../../features/workouts/setTypes'
+import { restLabel, setTypeOf } from '../../features/workouts/setTypes'
 import { fmtNum, mins, muscleLabel, volumeOf, workoutSeconds } from '../../features/workouts/utils'
 import { SavedExerciseImage } from './ExerciseImage'
+import { useConfirmation } from '../../components/ui/useConfirmation'
+import ExercisePicker from './ExercisePicker'
+import RestDurationField from './RestDurationField'
 import base from './workouts.module.css'
 import styles from './workoutExtras.module.css'
 
@@ -76,15 +79,15 @@ function HistoryChart({ history }: { history: RoutineHistoryWorkout[] }) {
   )
 }
 
-function RoutineExerciseCard({ row, routineId, children }: { row: RoutineExercise; routineId: string; children: ReactNode }) {
+function RoutineExerciseCard({ row, routineId, excludedIds, children }: { row: RoutineExercise; routineId: string; excludedIds: string[]; children: ReactNode }) {
   const { exercise, target_sets, target_reps, rest_seconds } = row
   const [open, setOpen] = useState(false)
   const [sets, setSets] = useState(String(target_sets))
   const [rest, setRest] = useState(rest_seconds)
   const save = useUpdateRoutineExercise(routineId)
   const count = parseSetCount(sets)
-  const options = [{ value: 0, label: 'Sem descanso' }, ...REST_OPTIONS]
-  const restOptions = options.some(({ value }) => value === rest) ? options : [...options, { value: rest, label: restLabel(rest) }]
+  const [replacing, setReplacing] = useState(false)
+  const confirmation = useConfirmation()
 
   return <article className={styles.routineExercise}>
     <div className={styles.exerciseLink}>
@@ -105,11 +108,21 @@ function RoutineExerciseCard({ row, routineId, children }: { row: RoutineExercis
         if (count !== null) save.mutate({ id: row.id, sets: count, rest }, { onSuccess: () => setOpen(false) })
       }}>
         <label>Séries <input inputMode="numeric" aria-invalid={sets !== '' && count === null} value={sets} disabled={save.isPending} onChange={(event) => setSets(event.target.value)} /></label>
-        <div><span>Descanso</span><ChoiceField label="Tempo de descanso" value={rest} options={restOptions} onChange={setRest} /></div>
+        <RestDurationField seconds={rest} onApply={setRest} allowZero disabled={save.isPending} />
         <button type="submit" className={styles.routineStart} disabled={count === null || save.isPending}>{save.isPending ? 'Salvando…' : 'Salvar ajustes'}</button>
+        <div className={styles.exerciseActions}>
+          <button type="button" disabled={save.isPending} onClick={() => { save.reset(); setReplacing(true) }}><Repeat2 size={16} /> Substituir</button>
+          <button type="button" disabled={save.isPending} onClick={() => confirmation.ask({
+            title: 'Remover exercício?', description: exercise.name + ' sairá desta rotina.', danger: true,
+            confirmLabel: 'Remover exercício', onConfirm: () => save.mutate({ id: row.id, remove: true }),
+          })}><Trash2 size={16} /> Remover</button>
+        </div>
         {save.isError && <small role="alert" className={base.error}>{save.error.message}</small>}
       </form>}
     </div>
+    {replacing && <ExercisePicker title="Substituir exercício" excludedIds={excludedIds} saving={save.isPending} error={save.error?.message}
+      onClose={() => setReplacing(false)} onPick={(replacement) => save.mutate({ id: row.id, exerciseId: replacement.id }, { onSuccess: () => { setReplacing(false); setOpen(false) } })} />}
+    {confirmation.dialog}
     {children}
   </article>
 }
@@ -157,7 +170,7 @@ export default function RoutinePreviewPage() {
               const { exercise } = row
               const sets = previous?.workout_sets.filter((set) => set.exercise_id === exercise.id && set.completed)
                 .sort((a, b) => a.set_number - b.set_number) ?? []
-              return <RoutineExerciseCard key={row.id} row={row} routineId={plan.id}>
+              return <RoutineExerciseCard key={row.id} row={row} routineId={plan.id} excludedIds={plan.routine_exercises.map((item) => item.exercise.id)}>
                 {sets.length > 0 && <table className={styles.routineSeries} aria-label={`Séries anteriores de ${exercise.name}`}>
                   <thead><tr><th scope="col">Série</th><th scope="col">Peso</th><th scope="col">Repetições</th></tr></thead>
                   <tbody>{sets.map((set) => {

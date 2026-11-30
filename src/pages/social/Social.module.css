@@ -179,3 +179,40 @@ dialog.composer {
 .challengeGoals progress::-webkit-progress-bar { background: var(--color-surface-2); }
 .challengeGoals progress::-webkit-progress-value { background: var(--color-secondary); border-radius: 999px; }
 .challengeGoals progress::-moz-progress-bar { background: var(--color-secondary); border-radius: 999px; }
+
+.communityHero .coverLarge { width: clamp(94px, 27vw, 128px); height: auto; aspect-ratio: 1; }
+.communityHero h2 { font-size: clamp(1.6rem, 7.7vw, 2.4rem); }
+.communityHero p { font-size: .95rem; }
+.communityCard { padding: 12px; gap: 12px; }
+.communityCard .coverSmall { width: 58px; height: 58px; }
+.communityCard strong { font-size: 1rem; }
+.communityCard small { font-size: .8rem; }
+
+.postKinds { display: flex; gap: 7px; }
+.postKinds button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 11px; border-radius: 11px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); font: 750 .8rem var(--font-body); }
+.postKinds button[aria-pressed="true"] { border-color: var(--color-secondary); color: var(--color-secondary); }
+dialog.audienceSheet { margin: auto auto 0; width: min(100%, var(--app-width)); max-height: 85dvh; border-radius: 22px 22px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+.audienceSheet .audienceChoices { gap: 0; overflow: hidden; border: 1px solid var(--color-border); border-radius: 14px; }
+.audienceSheet .audienceChoices button { display: grid; grid-template-columns: 22px minmax(0, 1fr) 22px; align-items: center; gap: 10px; width: 100%; min-height: 61px; padding: 8px 12px; border: 0; border-radius: 0; background: var(--color-surface-2); text-align: start; }
+.audienceSheet .audienceChoices button + button { border-top: 1px solid var(--color-border); }
+.audienceSheet .audienceChoices button span { display: grid; gap: 3px; }
+.audienceSheet .audienceChoices button small { color: var(--color-text-muted); font-size: .73rem; font-weight: 500; }
+.audienceSheet .audienceChoices button > svg { color: var(--color-text-muted); }
+.audienceSheet .audienceChoices button[aria-pressed="true"] > svg:last-child { color: var(--color-secondary); }
+
+.rankHeading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+.rankHeading span { text-transform: capitalize; color: var(--color-text-muted); }
+.rankHeading button { min-height: 44px; }
+.rankDetails { list-style: none; display: grid; gap: 5px; margin: 0; padding: 0; }
+.rankDetails a { display: grid; grid-template-columns: 2ch 37px minmax(0, 1fr) auto; align-items: center; gap: 8px; min-height: 56px; padding: 8px; border: 1px solid var(--color-border); border-radius: 11px; text-decoration: none; color: var(--color-text); background: var(--color-surface-2); font-size: .78rem; }
+.rankName, .rankNumbers { display: grid; min-width: 0; gap: 3px; }
+.rankName strong { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.rankNumbers { justify-items: end; }
+.rankNumbers strong { display: inline-flex; align-items: center; gap: 3px; }
+.rankNumbers svg { color: var(--color-secondary); }
+.rankDetails small { color: var(--color-text-muted); }
+dialog.rankingDialog { width: min(calc(100% - 22px), 560px); }
+
+.goalPicker > .cadenceOptions { grid-template-columns: 1fr 1fr; }
+.illustrativeGoals { display: grid; gap: 6px; }
+.illustrativeGoals svg { color: var(--color-text-muted); }

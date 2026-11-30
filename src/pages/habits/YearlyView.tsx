@@ -270,7 +270,7 @@ export default function YearlyView({ habits, ix, view, setView }: Props) {
 
       <div className={styles.exportRow}>
         <button type="button" className={styles.exportBtn} onClick={exportJson}><Download size={14} /> Exportar relatório de {year} (.JSON)</button>
-        <button type="button" className={styles.shareBtn} onClick={share}><Share2 size={14} /> Compartilhar mapa</button>
+        <button type="button" className={styles.shareBtn} onClick={share} aria-label="Compartilhar mapa de hábitos"><Share2 size={18} aria-hidden="true" /></button>
       </div>
     </>
   )

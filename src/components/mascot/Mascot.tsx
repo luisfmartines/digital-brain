@@ -73,6 +73,7 @@ interface Props {
   dragging?: boolean
   landing?: boolean
   celebrating?: boolean
+  opening?: boolean
 }
 
 // Piscar e olhar pros lados em intervalos aleatórios, para não parecer um loop mecânico
@@ -100,7 +101,7 @@ function useIdleLife(active: boolean) {
   return { blink: active && blink, look: active ? look : 0 }
 }
 
-export default function Mascot({ mood, dragging = false, landing = false, celebrating = false }: Props) {
+export default function Mascot({ mood, dragging = false, landing = false, celebrating = false, opening = false }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const firstRun = useRef(true)
   const { blink, look } = useIdleLife(mood !== 'feliz')
@@ -126,6 +127,7 @@ export default function Mascot({ mood, dragging = false, landing = false, celebr
   const cls = [
     styles.root,
     styles[mood],
+    opening ? styles.opening : '',
     dragging ? styles.dragging : '',
     landing ? styles.landing : '',
     celebrating ? styles.celebrate : '',

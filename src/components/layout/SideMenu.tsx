@@ -6,7 +6,7 @@ import { useProfile } from '../../features/profile/useProfile'
 import { mainNavigation } from './navigation'
 import styles from './SideMenu.module.css'
 
-export default function SideMenu({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function SideMenu({ open, onClose, onOpenNeural }: { open: boolean; onClose: () => void; onOpenNeural: () => void }) {
   const { data: profile } = useProfile()
   const modules = profile?.enabled_modules ?? []
   const main = mainNavigation(modules)
@@ -29,7 +29,12 @@ export default function SideMenu({ open, onClose }: { open: boolean; onClose: ()
       </Link>
       <nav className={styles.navigation} aria-label="Funcionalidades do Hebbian">
         {[main, links].map((group, index) => <ul key={index}>
-          {group.map(({ to, label, icon: Icon }) => <li key={to}><Link to={to} onClick={onClose} viewTransition><Icon size={19} /> {label}</Link></li>)}
+          {group.map(({ to, label, icon: Icon }) => <li key={to}><Link to={to} onClick={(event) => {
+            if (to === '/assistant' && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+              event.preventDefault()
+              onOpenNeural()
+            } else onClose()
+          }} viewTransition><Icon size={19} /> {label}</Link></li>)}
         </ul>)}
       </nav>
     </Dialog>

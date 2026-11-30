@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Bell, ChevronRight, Dumbbell, MessageSquare, Trash2, Trophy } from 'lucide-react'
+import { ArrowLeft, Bell, ChevronRight, Dumbbell, Heart, MessageSquare, Trash2, Trophy } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { inviteDeadline, useDeleteNotification, useNotifications, useReadNotifications, type AppNotification } from '../../features/social/notifications'
 import { ago } from '../../features/workouts/utils'
@@ -19,9 +19,9 @@ const icons = { post: MessageSquare, challenge: Trophy, invite: Dumbbell, app: B
 function NotificationRow({ item, now, close, markRead, remove, removing }: { item: AppNotification; now: number; close: () => void; markRead: (id: string) => void; remove: () => void; removing: boolean }) {
   const touchStart = useRef<{ x: number; y: number; id: number } | null>(null)
   const [offset, setOffset] = useState(0)
-  const Icon = icons[item.kind]
+  const Icon = item.interaction === 'like' ? Heart : item.interaction === 'comment' ? MessageSquare : icons[item.kind]
   const name = item.actor?.display_name || item.actor?.username
-  const to = item.post_id ? `/feed/posts/${item.post_id}` : item.challenge_id
+  const to = item.post_id ? `/feed/posts/${item.post_id}${item.interaction === 'comment' ? '/comments' : ''}` : item.challenge_id
     ? `/feed/challenges/${item.challenge_id}` : item.invitation?.guest_workout
       ? '/workouts/active/' + item.invitation.guest_workout : undefined
   const preview = item.post?.photo_urls?.[0] || item.post?.photo_url
@@ -86,7 +86,7 @@ export default function NotificationButton() {
   const cutoff = new Date(now)
   cutoff.setHours(0, 0, 0, 0)
   cutoff.setDate(cutoff.getDate() - (cutoff.getDay() + 6) % 7)
-  const selected = filter === 'all' ? items : items.filter((item) => item.kind === filter)
+  const selected = filter === 'all' ? items : items.filter((item) => item.kind === filter || (filter === 'post' && item.interaction))
   const groups = [
     { label: 'Esta semana', items: selected.filter((item) => Date.parse(item.created_at) >= cutoff.getTime()) },
     { label: 'Anteriores', items: selected.filter((item) => Date.parse(item.created_at) < cutoff.getTime()) },

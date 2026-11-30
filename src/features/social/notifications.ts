@@ -7,6 +7,7 @@ import type { Profile } from './queries'
 export interface AppNotification {
   id: string
   kind: 'post' | 'challenge' | 'invite' | 'app'
+  interaction?: 'like' | 'comment' | null
   title: string
   post_id: string | null
   challenge_id: string | null
@@ -48,7 +49,7 @@ export function useNotifications(refetchInterval = 30_000) {
     refetchInterval,
     queryFn: async ({ signal }) => {
       const { data, error } = await supabase.from('app_notifications')
-        .select('id, kind, title, post_id, challenge_id, invitation_id, created_at, read_at, actor:profiles!app_notifications_actor_id_fkey(id, display_name, username, avatar_url), invitation:workout_collaborations(status, guest_workout), post:posts!app_notifications_post_id_fkey(caption, photo_url, photo_urls)')
+        .select('id, kind, interaction, title, post_id, challenge_id, invitation_id, created_at, read_at, actor:profiles!app_notifications_actor_id_fkey(id, display_name, username, avatar_url), invitation:workout_collaborations(status, guest_workout), post:posts!app_notifications_post_id_fkey(caption, photo_url, photo_urls)')
         .eq('recipient_id', user!.id).order('created_at', { ascending: false }).limit(60).abortSignal(signal)
       if (error) throw error
       return data as unknown as AppNotification[]

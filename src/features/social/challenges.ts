@@ -16,6 +16,7 @@ export interface Challenge {
   is_creator: boolean
   closed: boolean
   workout_photo_goal?: number
+  workout_photo_cadence?: 'day' | 'week'
   photo_urls?: string[]
 }
 
@@ -41,7 +42,7 @@ export function useSaveChallenge(existing?: Challenge) {
   const { user } = useAuth()
   const cache = useQueryClient()
   return useMutation({
-    mutationFn: async (challenge: { id: string; name: string; description: string; starts_on: string; duration_days: number; workout_photo_goal: number; keptPhotos: string[]; photos: File[] }) => {
+    mutationFn: async (challenge: { id: string; name: string; description: string; starts_on: string; duration_days: number; workout_photo_goal: number; workout_photo_cadence: 'day' | 'week'; keptPhotos: string[]; photos: File[] }) => {
       if (!user) throw new Error('Entre novamente para criar o desafio.')
       const { id, keptPhotos, photos, ...fields } = challenge
       const { data, cleanUp } = await withSocialPhotos(user.id, id, photos, async (urls) => {

@@ -90,7 +90,7 @@ export default function CommunityPage() {
           {shared && <small role="status">{shared}</small>}
           {membership.isError && <p role="alert" className={styles.error}>{membership.error.message}</p>}
         </section>
-        {community.joined && <GroupRanking kind="community" id={community.id} days={28} />}
+        {community.joined && <GroupRanking kind="community" id={community.id} />}
         {owned && <section className={styles.section} aria-label="Gerenciar comunidade">
           <h2>Gerenciar comunidade</h2>
           <Link className={styles.secondary} to={`/feed/communities/${community.id}/edit`}><Pencil size={16} /> Editar comunidade</Link>

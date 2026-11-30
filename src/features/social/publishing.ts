@@ -17,23 +17,25 @@ export function photoError(file: File) {
 
 export async function withSocialPhotos<T>(
   userId: string, draftId: string, files: File[], save: (urls: string[]) => Promise<{ data: T; error: { code: string } | null }>,
+  privatePost = false,
 ) {
   if (files.length > MAX_PHOTOS) throw new Error(`Anexe até ${MAX_PHOTOS} fotos.`)
-  const bucket = supabase.storage.from('post-media')
+  const bucket = supabase.storage.from(privatePost ? 'exercise-photos' : 'post-media')
+  const attachment = (path: string) => privatePost ? 'private-post:' + path : bucket.getPublicUrl(path).data.publicUrl
   const uploaded: string[] = []
   async function cleanUp(urls: string[] = []) {
-    const unused = uploaded.filter((path) => !urls.includes(bucket.getPublicUrl(path).data.publicUrl))
+    const unused = uploaded.filter((path) => !urls.includes(attachment(path)))
     if (unused.length) await bucket.remove(unused).catch(() => undefined)
   }
   const results = await Promise.allSettled(files.map(async (file) => {
     const invalid = photoError(file)
     if (invalid) throw new Error(invalid)
     const image = await resizeImage(file, 1280)
-    const path = userId + '/' + draftId + '-' + crypto.randomUUID() + '.jpg'
+    const path = userId + (privatePost ? '/private-posts/' : '/') + draftId + '-' + crypto.randomUUID() + '.jpg'
     const { error } = await bucket.upload(path, image, { contentType: 'image/jpeg' })
     if (error) throw error
     uploaded.push(path)
-    return bucket.getPublicUrl(path).data.publicUrl
+    return attachment(path)
   }))
   const urls = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : [])
   if (urls.length !== files.length) {
@@ -57,7 +59,7 @@ export async function removeSocialPhotos(userId: string, draftId: string, urls: 
   if (paths.length) await bucket.remove(paths).catch(() => undefined)
 }
 
-export type PostAudience = 'everyone' | 'club_friends' | 'friends'
+export type PostAudience = 'everyone' | 'club_friends' | 'friends' | 'clubs' | 'self'
 
 interface PublishInput {
   id: string
@@ -66,19 +68,24 @@ interface PublishInput {
   audience: PostAudience
   minutes?: number
   category?: ActivityCategory
+  kind?: 'meal'
 }
 
 export function usePublishPost() {
   const { user } = useAuth()
   const cache = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, caption, photos, audience, category, minutes }: PublishInput) => {
+    mutationFn: async ({ id, caption, photos, audience, category, minutes, kind }: PublishInput) => {
       if (!user) throw new Error('Entre novamente para publicar.')
-      const { data, cleanUp } = await withSocialPhotos(user.id, id, photos, async (urls) =>
-        await supabase.rpc('publish_post_with_audience', {
+      const { data, cleanUp } = await withSocialPhotos(user.id, id, photos, async (urls) => {
+        if (kind === 'meal') return await supabase.rpc('publish_meal_post', {
+          draft_id: id, post_caption: caption, selected_photos: urls, post_audience: audience,
+        })
+        return await supabase.rpc('publish_post_with_audience', {
           draft_id: id, post_caption: caption, selected_photos: urls, post_audience: audience,
           activity_category: category ?? null, activity_name: null, activity_minutes: minutes ?? null, activity_distance: null,
-        }))
+        })
+      }, audience === 'self')
       if (Array.isArray(data)) await cleanUp(data)
     },
     onSuccess: () => Promise.all([

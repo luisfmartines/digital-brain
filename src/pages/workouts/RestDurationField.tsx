@@ -1,15 +1,18 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import Dialog from '../../components/ui/Dialog'
-import { REST_OPTIONS, restLabel } from '../../features/workouts/setTypes'
+import { normalizeRest, REST_OPTIONS, restLabel } from '../../features/workouts/setTypes'
 import styles from './workouts.module.css'
 
-function RestWheel({ seconds, onClose, onApply }: {
-  seconds: number; onClose: () => void; onApply: (seconds: number) => void
+function RestWheel({ seconds, allowZero, onClose, onApply }: {
+  seconds: number; allowZero: boolean; onClose: () => void; onApply: (seconds: number) => void
 }) {
   const wheel = useRef<HTMLDivElement>(null)
   const optionId = useId()
-  const [index, setIndex] = useState(() => REST_OPTIONS.findIndex((option) => option.value === seconds))
+  const options = allowZero ? [{ value: 0, label: 'Sem descanso' }, ...REST_OPTIONS] : REST_OPTIONS
+  const current = options.findIndex((option) => option.value === seconds)
+  const initialIndex = current < 0 ? options.findIndex((option) => option.value === normalizeRest(seconds)) : current
+  const [index, setIndex] = useState(initialIndex)
 
   function select(next: number) {
     const list = wheel.current
@@ -23,10 +26,10 @@ function RestWheel({ seconds, onClose, onApply }: {
     // The dialog opens in an effect. Position the wheel once its rows have a layout.
     const frame = requestAnimationFrame(() => {
       const row = list?.firstElementChild
-      if (list && row) list.scrollTop = REST_OPTIONS.findIndex((option) => option.value === seconds) * row.clientHeight
+      if (list && row) list.scrollTop = initialIndex * row.clientHeight
     })
     return () => cancelAnimationFrame(frame)
-  }, [seconds])
+  }, [initialIndex])
 
   return (
     <Dialog title="Descanso entre séries" className={styles.restSheet} onClose={onClose}>
@@ -36,35 +39,36 @@ function RestWheel({ seconds, onClose, onApply }: {
           onScroll={(event) => {
             const list = event.currentTarget
             const height = list.firstElementChild?.clientHeight
-            if (height) setIndex(Math.max(0, Math.min(REST_OPTIONS.length - 1, Math.round(list.scrollTop / height))))
+            if (height) setIndex(Math.max(0, Math.min(options.length - 1, Math.round(list.scrollTop / height))))
           }}
           onKeyDown={(event) => {
             const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
             if (!step) return
             event.preventDefault()
-            select(Math.max(0, Math.min(REST_OPTIONS.length - 1, index + step)))
+            select(Math.max(0, Math.min(options.length - 1, index + step)))
           }}>
-          {REST_OPTIONS.map((option, i) => (
+          {options.map((option, i) => (
             <div key={option.value} id={`${optionId}-${i}`} role="option" aria-selected={i === index}
               onClick={() => select(i)}>{option.label}</div>
           ))}
         </div>
       </div>
-      <button type="button" className={styles.primary} onClick={() => onApply(REST_OPTIONS[index].value)}>Aplicar descanso</button>
+      <button type="button" className={styles.primary} onClick={() => onApply(options[index].value)}>Aplicar descanso</button>
     </Dialog>
   )
 }
 
-export default function RestDurationField({ seconds, onApply }: { seconds: number; onApply: (value: number) => void }) {
+export default function RestDurationField({ seconds, onApply, allowZero = false, disabled }: { seconds: number; onApply: (value: number) => void; allowZero?: boolean; disabled?: boolean }) {
   const [open, setOpen] = useState(false)
+  const label = seconds === 0 ? 'Sem descanso' : restLabel(seconds)
   return (
     <div className={styles.restDurationField}>
       <span>Descanso entre séries</span>
       <button type="button" className={styles.routineAction} aria-haspopup="dialog"
-        aria-label={`Descanso entre séries, ${restLabel(seconds)}`} onClick={() => setOpen(true)}>
-        {restLabel(seconds)} <ChevronDown size={14} />
+        disabled={disabled} aria-label={`Descanso entre séries, ${label}`} onClick={() => setOpen(true)}>
+        {label} <ChevronDown size={14} />
       </button>
-      {open && <RestWheel seconds={seconds} onClose={() => setOpen(false)} onApply={(value) => {
+      {open && <RestWheel seconds={seconds} allowZero={allowZero} onClose={() => setOpen(false)} onApply={(value) => {
         onApply(value)
         setOpen(false)
       }} />}

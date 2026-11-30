@@ -116,3 +116,7 @@
 .exerciseEditor > :is(label, div) { display: grid; align-content: start; gap: 5px; font-size: .8rem; font-weight: 700; }
 .exerciseEditor input { width: 100%; min-height: 44px; padding: 8px; border: 1px solid var(--color-border); border-radius: 10px; color: var(--color-text); background: var(--color-surface-2); font: inherit; }
 .exerciseEditor > :is(button, small) { grid-column: 1 / -1; }
+
+.exerciseEditor .exerciseActions { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 7px; }
+.exerciseActions button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; flex: 1; min-height: 44px; border: 1px solid var(--color-border); background: var(--color-surface-2); color: var(--color-text); border-radius: 10px; font: inherit; cursor: pointer; }
+.exerciseActions button:last-child { color: var(--color-danger); }

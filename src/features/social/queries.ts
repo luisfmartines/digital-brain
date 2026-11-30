@@ -119,6 +119,7 @@ export interface FeedExercise {
 interface RawPost {
   id: string; user_id: string; caption: string | null; photo_url: string | null; created_at: string
   photo_urls?: string[]
+  post_kind?: 'meal' | null
   shared_routine?: unknown
   workout: {
     id: string; name: string; started_at: string; ended_at: string | null; paused_seconds: number
@@ -139,6 +140,7 @@ export interface FeedPost {
     id: string; name: string; volume: number; minutes: number; xp?: number; top: { name: string; weight: number } | null
     category: ActivityCategory | null; distance: number | null
   } | null
+  kind?: 'meal' | null
   sharedRoutine?: SharedRoutine | null
   exercises?: FeedExercise[]
   likes: number; liked: boolean; comments: FeedComment[]
@@ -160,7 +162,7 @@ function readSharedRoutine(value: unknown): SharedRoutine | null {
 async function loadFeedPosts(viewer: string, { authorId, postId, scope }: { authorId?: string; postId?: string; scope?: FeedScope }) {
   const query = supabase
     .from('posts')
-    .select('id, user_id, caption, photo_url, photo_urls, created_at, shared_routine, workout:workouts(id, name, started_at, ended_at, paused_seconds, activity_category, distance_km, workout_sets(exercise_id, exercise_order, weight_kg, reps, completed, is_warmup, exercise:exercises(*)))')
+    .select('id, user_id, caption, photo_url, photo_urls, created_at, post_kind, shared_routine, workout:workouts(id, name, started_at, ended_at, paused_seconds, activity_category, distance_km, workout_sets(exercise_id, exercise_order, weight_kg, reps, completed, is_warmup, exercise:exercises(*)))')
     .is('deleted_at', null)
   if (authorId) query.eq('user_id', authorId)
   if (postId) query.eq('id', postId)
@@ -173,17 +175,21 @@ async function loadFeedPosts(viewer: string, { authorId, postId, scope }: { auth
   const ids = posts.map((p) => p.id)
 
   if (!ids.length) return []
+  const prefix = 'private-post:' + viewer + '/private-posts/'
+  const privatePaths = [...new Set(posts.flatMap((post) => post.photo_urls?.length ? post.photo_urls : post.photo_url ? [post.photo_url] : [])
+    .filter((url) => url.startsWith(prefix)).map((url) => url.slice('private-post:'.length)))]
   const commentColumns = 'id, post_id, user_id, content, created_at'
   const commentsQuery = supabase.from('post_comments')
     .select(postId ? commentColumns + ', parent_id, like_summary:post_comment_likes(count), my_like:post_comment_likes(user_id)' : commentColumns)
     .in('post_id', ids).order('created_at').order('id')
   if (postId) commentsQuery.eq('my_like.user_id', viewer)
   const workoutPostIds = posts.filter((post) => post.workout?.ended_at).map((post) => post.id)
-  const [likes, comments, collaborators, xp] = await Promise.all([
+  const [likes, comments, collaborators, xp, privatePhotos] = await Promise.all([
     supabase.from('post_likes').select('post_id, user_id').in('post_id', ids),
     commentsQuery,
     supabase.rpc('post_collaborators', { post_ids: ids }),
     workoutPostIds.length ? supabase.rpc('feed_workout_xp', { post_ids: workoutPostIds }) : null,
+    privatePaths.length ? supabase.storage.from('exercise-photos').createSignedUrls(privatePaths, 300) : null,
   ])
   if (postId && comments.error) throw comments.error
   const likeRows = (likes.data ?? []) as { post_id: string; user_id: string }[]
@@ -196,6 +202,11 @@ async function loadFeedPosts(viewer: string, { authorId, postId, scope }: { auth
   const people = await profilesByIds([...new Set([
     ...posts.map((p) => p.user_id), ...commentRows.map((c) => c.user_id), ...collaborationRows.map((c) => c.user_id),
   ])])
+
+  const signed = new Map(privatePhotos?.data?.flatMap((file) => file.path && file.signedUrl ? [[file.path, file.signedUrl] as const] : []))
+  function photoUrl(url: string | null) {
+    return url?.startsWith('private-post:') ? signed.get(url.slice('private-post:'.length)) ?? null : url
+  }
 
   return posts.map((p): FeedPost => {
     const w = p.workout
@@ -215,9 +226,10 @@ async function loadFeedPosts(viewer: string, { authorId, postId, scope }: { auth
     return {
       id: p.id,
       created_at: p.created_at,
-      photo_url: p.photo_url,
-      photo_urls: p.photo_urls,
+      photo_url: photoUrl(p.photo_url),
+      photo_urls: p.photo_urls?.map(photoUrl).filter((url): url is string => !!url),
       caption: p.caption,
+      kind: p.post_kind,
       sharedRoutine: readSharedRoutine(p.shared_routine),
       exercises: [...exercises.values()],
       author: people.get(p.user_id),

@@ -64,12 +64,12 @@ test.beforeEach(async ({ page }) => {
     if (name === 'post_collaborators') body = posts.flatMap((post) => teammates.map((person) => ({ post_id: post.id, user_id: person.id })))
     if (name === 'monthly_activity_summary') body = { workouts: 2, seconds: 4800, habits: 4, tasks: 3, volume: 1234, reps: 67 }
     if (name === 'posts') body = posts.filter((post) => url.searchParams.get('discoverable') !== 'eq.true' || post.discoverable)
-    if (name === 'publish_post_with_audience') {
+    if (name === 'publish_post_with_audience' || name === 'publish_meal_post') {
       const data = req.postDataJSON()
       const at = new Date()
       posts.unshift({
         id: data.draft_id, user_id: userId, created_at: at.toISOString(),
-        caption: data.post_caption, photo_urls: data.selected_photos, discoverable: data.post_audience === 'everyone',
+        caption: data.post_caption, post_kind: name === 'publish_meal_post' ? 'meal' : null, photo_urls: data.selected_photos, discoverable: data.post_audience === 'everyone',
         workout: data.activity_category ? {
           id: data.draft_id, name: data.activity_name ?? data.activity_category, activity_category: data.activity_category, distance_km: data.activity_distance,
           started_at: new Date(at.getTime() - (data.activity_minutes ?? 0) * 60_000).toISOString(), ended_at: at.toISOString(), paused_seconds: 0, workout_sets: [],
@@ -79,7 +79,7 @@ test.beforeEach(async ({ page }) => {
     }
     if (name === 'leaderboard_week') body = [{ user_id: userId, workouts: 1, minutes: 38, volume_kg: 0 }]
     if (name === 'list_workout_challenges_with_photos') body = challenges
-    if (name === 'community_streak_ranking') body = [{ user_id: hostId, display_name: 'Marina', streak: 3, active_days: 6, position: 1 }]
+    if (name === 'community_streak_ranking' || name === 'community_streak_ranking_page') body = [{ user_id: hostId, display_name: 'Marina', streak: 3, active_days: 6, position: 1 }]
     if (name === 'challenge_photo_ranking') {
       const challenge = challenges.find(({ id }) => id === req.postDataJSON().target)
       body = [{ user_id: hostId, display_name: 'Marina', streak: 2, active_days: 3, position: 1 }]
@@ -260,8 +260,9 @@ test('lists user-created challenges, supports joining and leaving, and creates o
   const dialog = page.getByRole('dialog', { name: 'Criar desafio' })
   await dialog.getByLabel('Nome do desafio').fill('30 dias em movimento')
   await dialog.getByLabel('Descrição').fill('Um treino por dia, em qualquer modalidade.')
-  await dialog.getByText('2 fotos', { exact: true }).click()
-  await expect(dialog.getByRole('radio', { name: '2 fotos' })).toBeChecked()
+  await dialog.getByText('Por semana', { exact: true }).click()
+  await dialog.getByRole('spinbutton', { name: 'Fotos de treino por semana' }).fill('5')
+  await expect(dialog.getByRole('radio', { name: 'Por semana' })).toBeChecked()
   await attachPhoto(page, dialog)
   await dialog.getByRole('button', { name: 'Criar desafio' }).click()
   await expect(page.getByRole('heading', { name: '30 dias em movimento' })).toBeVisible()
@@ -357,6 +358,10 @@ test('opens the side menu and creates, joins, and leaves communities', async ({ 
   await page.getByRole('button', { name: 'Entrar na comunidade' }).click()
   await expect(page.getByText('Você faz parte')).toBeVisible()
   await expect(page.getByRole('list', { name: 'Pódio' })).toContainText('3 dias seguidos')
+  await page.getByRole('button', { name: 'Ver ranking' }).click()
+  const rank = page.getByRole('dialog', { name: 'Ranking da comunidade' })
+  await expect(rank.getByRole('list', { name: 'Posições da comunidade' })).toContainText('Marina')
+  await rank.getByRole('button', { name: 'Fechar' }).click()
   await expect(page.getByText('2 membros · Pública')).toBeVisible()
   await page.getByRole('button', { name: 'Sair da comunidade' }).click()
   await page.getByRole('dialog', { name: 'Sair da comunidade?' }).getByRole('button', { name: 'Sair', exact: true }).click()
@@ -476,4 +481,21 @@ test('lets the community owner block and unblock a member', async ({ page }) => 
   await page.getByRole('button', { name: 'Desbloquear' }).click()
   await expect(page.getByRole('heading', { name: 'Membros bloqueados' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Gerenciar Marina' })).toHaveCount(0)
+})
+
+
+test('publishes a meal and preserves its audience and colored like action', async ({ page }) => {
+  await page.getByRole('button', { name: 'Adicionar treino', exact: true }).click()
+  await page.getByRole('button', { name: 'Refeição', exact: true }).click()
+  const composer = page.getByRole('dialog', { name: 'Adicionar refeição' })
+  await composer.getByRole('textbox', { name: 'Legenda da refeição' }).fill('Arroz, feijão e legumes')
+  await composer.getByRole('button', { name: /Quem pode ver/ }).click()
+  const audience = page.getByRole('dialog', { name: 'Quem pode ver?' })
+  await audience.getByRole('button', { name: /Só eu/ }).click()
+  const request = page.waitForRequest('**/rpc/publish_meal_post')
+  await composer.getByRole('button', { name: 'Publicar refeição' }).click()
+  expect((await request).postDataJSON()).toMatchObject({ post_caption: 'Arroz, feijão e legumes', post_audience: 'self' })
+  const post = page.getByRole('listitem').filter({ hasText: 'Arroz, feijão e legumes' })
+  await expect(post.getByText('Refeição', { exact: true })).toBeVisible()
+  await expect(post.getByRole('button', { name: 'Curtir' }).locator('svg')).toHaveCSS('color', 'rgb(242, 85, 103)')
 })

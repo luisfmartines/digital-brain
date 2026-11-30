@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, CalendarDays, Camera, Check, Pencil, Share2, Trash2, Trophy, UsersRound } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Camera, Check, Footprints, Pencil, Share2, Trash2, Trophy, UsersRound, Utensils } from 'lucide-react'
 import FloatingAction from '../../components/ui/FloatingAction'
 import { useConfirmation } from '../../components/ui/useConfirmation'
 import { MAX_PHOTOS } from '../../features/social/publishing'
@@ -26,19 +26,22 @@ function ChallengeForm({ existing, close }: { existing?: Challenge; close: () =>
   const today = challengeCalendar.format(new Date())
   const [startsOn, setStartsOn] = useState(existing?.starts_on ?? today)
   const [duration, setDuration] = useState(String(existing?.duration_days ?? 30))
-  const [photoGoal, setPhotoGoal] = useState(existing?.workout_photo_goal ?? 1)
+  const [photoGoal, setPhotoGoal] = useState(String(existing?.workout_photo_goal ?? 1))
+  const [cadence, setCadence] = useState<'day' | 'week'>(existing?.workout_photo_cadence ?? 'day')
   const [keptPhotos, setKeptPhotos] = useState(existing?.photo_urls ?? [])
   const [photos, setPhotos] = useState<{ id: string; file: File }[]>([])
   const [picking, setPicking] = useState(false)
   const create = useSaveChallenge(existing)
   const busy = create.isPending || picking
   const days = Number(duration)
-  const valid = name.trim().length >= 2 && !!startsOn && Number.isInteger(days) && days >= 1 && days <= 365
+  const goal = Number(photoGoal)
+  const validGoal = Number.isInteger(goal) && goal >= 1 && goal <= (cadence === 'week' ? 21 : 3)
+  const valid = validGoal && name.trim().length >= 2 && !!startsOn && Number.isInteger(days) && days >= 1 && days <= 365
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!valid || busy) return
-    create.mutate({ id, name: name.trim(), description: description.trim(), starts_on: startsOn, duration_days: days, workout_photo_goal: photoGoal, keptPhotos, photos: photos.map(({ file }) => file) }, { onSuccess: close })
+    create.mutate({ id, name: name.trim(), description: description.trim(), starts_on: startsOn, duration_days: days, workout_photo_goal: goal, workout_photo_cadence: cadence, keptPhotos, photos: photos.map(({ file }) => file) }, { onSuccess: close })
   }
 
   return (
@@ -63,13 +66,26 @@ function ChallengeForm({ existing, close }: { existing?: Challenge; close: () =>
           {keptPhotos.length + photos.length < MAX_PHOTOS && <AddSocialPhoto label="Adicionar foto" disabled={busy} onPicking={setPicking}
             onAdd={(file) => setPhotos((current) => [...current, { id: crypto.randomUUID(), file }])} />}
           <fieldset className={styles.goalPicker}>
-            <legend>Meta de fotos de treino por dia</legend>
-            <div>{[1, 2, 3].map((amount) => <label key={amount} className={styles.goalOption}>
-              <input type="radio" name="workout-photo-goal" checked={photoGoal === amount} onChange={() => setPhotoGoal(amount)} />
-              <Camera size={18} aria-hidden="true" />
-              {amount} {amount === 1 ? 'foto' : 'fotos'}
+            <legend>Frequência da meta de fotos de treino</legend>
+            <div className={styles.cadenceOptions}>{(['day', 'week'] as const).map((period) => <label key={period} className={styles.goalOption}>
+              <input type="radio" name="workout-photo-cadence" checked={cadence === period} onChange={() => {
+                setCadence(period)
+                if (period === 'day' && !(goal >= 1 && goal <= 3)) setPhotoGoal('1')
+              }} />
+              <CalendarDays size={18} aria-hidden="true" /> {period === 'day' ? 'Por dia' : 'Por semana'}
             </label>)}</div>
           </fieldset>
+          <fieldset className={styles.goalPicker}>
+            <legend>{cadence === 'day' ? 'Meta de fotos de treino por dia' : 'Meta de fotos de treino por semana'}</legend>
+            {cadence === 'week' && <label>Fotos de treino por semana<input type="number" min={1} max={21} required
+              value={photoGoal} onChange={(event) => setPhotoGoal(event.target.value)} /></label>}
+            {cadence === 'day' && <div>{[1, 2, 3].map((amount) => <label key={amount} className={styles.goalOption}>
+              <input type="radio" name="workout-photo-goal" checked={goal === amount} onChange={() => setPhotoGoal(String(amount))} />
+              <Camera size={18} aria-hidden="true" />
+              {amount} {amount === 1 ? 'foto' : 'fotos'}
+            </label>)}</div>}
+          </fieldset>
+          <IllustrativeGoals />
         </fieldset>
         {create.isError && <p className={styles.error} role="alert">{create.error.message}</p>}
         <button className={styles.primary} type="submit" disabled={busy || !valid}>
@@ -78,6 +94,13 @@ function ChallengeForm({ existing, close }: { existing?: Challenge; close: () =>
       </form>
     </Dialog>
   )
+}
+
+function IllustrativeGoals() {
+  return <div className={styles.illustrativeGoals} aria-label="Metas em breve">
+    <div className={styles.goalProgress}><span><Footprints size={18} aria-hidden="true" /> Passos</span><small>Em breve</small></div>
+    <div className={styles.goalProgress}><span><Utensils size={18} aria-hidden="true" /> Fotos de refeição</span><small>Em breve</small></div>
+  </div>
 }
 
 function ChallengeCover({ challenge }: { challenge: Challenge }) {
@@ -125,9 +148,11 @@ function ChallengeDetail({ challenge }: { challenge: Challenge }) {
   const ranking = useGroupRanking('challenge', challenge.joined ? challenge.id : undefined)
   const personal = ranking.data?.find((person) => person.user_id === user?.id)
   const goal = challenge.workout_photo_goal ?? 1
+  const weekly = challenge.workout_photo_cadence === 'week'
+  const periods = weekly ? Math.ceil(challenge.duration_days / 7) : challenge.duration_days
   const today = challengeCalendar.format(new Date())
   const underway = !challenge.closed && today >= challenge.starts_on
-  const photosToday = Math.min(personal?.today_photos ?? 0, goal)
+  const photosToday = Math.min(personal?.period_photos ?? personal?.today_photos ?? 0, goal)
 
   async function invite() {
     setNotice('')
@@ -155,15 +180,16 @@ function ChallengeDetail({ challenge }: { challenge: Challenge }) {
       </div>
     </article>
     {challenge.joined && <section className={styles.challengeGoals}>
-      <header><h2>{underway ? 'Metas de hoje' : 'Meta diária'}</h2>{personal && <small>{personal.active_days}/{challenge.duration_days} dias concluídos</small>}</header>
+      <header><h2>{weekly ? 'Metas da semana' : underway ? 'Metas de hoje' : 'Meta diária'}</h2>{personal && <small>{personal.active_days}/{periods} {weekly ? 'semanas concluídas' : 'dias concluídos'}</small>}</header>
       <div className={styles.goalProgress}><span><Camera size={18} /> Fotos de treino</span>
         <strong>{underway && personal ? photosToday + '/' + goal : goal + (goal === 1 ? ' foto' : ' fotos')}</strong>
       </div>
       {underway && personal && <progress value={photosToday} max={goal} aria-label="Progresso da meta de fotos de treino" />}
-      <p>Para o dia contar, adicione {goal === 1 ? '1 foto' : goal + ' fotos'} a treinos registrados no mesmo dia, após entrar no desafio.</p>
+      <p>Para {weekly ? 'a semana' : 'o dia'} contar, adicione {goal === 1 ? '1 foto' : goal + ' fotos'} aos treinos do período. As fotos devem ser enviadas no dia do treino, após entrar no desafio.{weekly && ' Cada semana começa a cada sete dias a partir do início do desafio.'}</p>
+      <IllustrativeGoals />
       {underway && <Link to="/workouts" className={styles.secondary}>Ir para meus treinos</Link>}
     </section>}
-    <GroupRanking kind="challenge" id={challenge.id} days={challenge.duration_days} />
+    <GroupRanking kind="challenge" id={challenge.id} days={periods} weekly={weekly} />
     {challenge.is_creator && <section aria-label="Gerenciar desafio" className={styles.challengeMeta}>
       <button type="button" className={styles.secondary} onClick={() => setEditing(true)} disabled={remove.isPending}><Pencil size={15} /> Editar desafio</button>
       <button type="button" className={styles.secondary} disabled={remove.isPending} onClick={() => confirmation.ask({

@@ -3,7 +3,7 @@ import { Navigate, useParams } from 'react-router-dom'
 import ProfileAvatar from './ProfileAvatar'
 import { useAuth } from '../../features/auth/useAuth'
 import { useProfileActivity, useSharedProfile } from '../../features/social/sharedProfile'
-import ProfileActivitySections, { ProfileCounts, ProfilePhotos, ProfileStreak } from './ProfileActivity'
+import ProfileActivitySections, { OwnProfileFeed, ProfileCounts, ProfilePhotos, ProfileStreak } from './ProfileActivity'
 import { useBackNavigation } from '../../hooks/useBackNavigation'
 import styles from './Profile.module.css'
 
@@ -42,6 +42,7 @@ export default function SharedProfilePage() {
       </section>}
       {activity.isError && <p role="alert" className={styles.connectionDetail}>Não foi possível carregar a atividade. <button type="button" onClick={() => activity.refetch()}>Tentar novamente</button></p>}
       <ProfileActivitySections routines={sharing ? routines : undefined} activity={activity.data} />
+      {user && <OwnProfileFeed userId={profile.data.id} viewerId={user.id} />}
     </div>
   )
 }

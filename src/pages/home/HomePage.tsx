@@ -4,6 +4,7 @@ import {
   ArrowRight, Check, CheckCircle2, ChevronDown, ChevronRight, Droplet, Flame, Dumbbell, Play, Wallet,
   type LucideIcon,
 } from 'lucide-react'
+import { completionPercent } from '../../features/home/completion'
 import { useProfile } from '../../features/profile/useProfile'
 import {
   useMonthFinance, useTasksSummary, useTodayHabits, useToggleHabit, useWorkoutsToday,
@@ -16,7 +17,6 @@ import { useLastPerformed, useRoutines, useStartWorkout } from '../../features/w
 import { useTasks, useToggleTask } from '../../features/tasks/queries'
 import RoutineThumbnailStack from '../workouts/RoutineThumbnailStack'
 import routineStyles from '../workouts/workouts.module.css'
-import { useOnline } from '../../hooks/useOnline'
 import { formatBRL } from '../../features/onboarding/utils'
 import styles from './Home.module.css'
 
@@ -42,7 +42,6 @@ function Overview() {
   const routines = useRoutines().data ?? []
   const last = useLastPerformed().data ?? {}
   const startWorkout = useStartWorkout()
-  const online = useOnline()
   const navigate = useNavigate()
 
   const modules: string[] = profile?.enabled_modules ?? []
@@ -74,8 +73,7 @@ function Overview() {
     action: <button type="button" className={styles.heroPlus} onClick={() => addWater.mutate(WATER_STEP)} disabled={addWater.isPending} aria-label={`Adicionar ${WATER_STEP} ml de água`}>+{WATER_STEP}</button>,
   })
   if (has('workouts')) rows.push({ key: 'workout', icon: Dumbbell, label: 'Treino', text: `${Math.min(workoutsToday, 1)}/1 treino`, ratio: Math.min(workoutsToday, 1), counts: true })
-  const counted = rows.filter((r) => r.counts)
-  const overall = counted.length ? Math.round((counted.reduce((a, r) => a + Math.min(1, r.ratio), 0) / counted.length) * 100) : 0
+  const overall = completionPercent(rows.filter((row) => row.counts).map((row) => row.ratio))
 
   // Rotina "pronta hoje": a que você treinou há mais tempo
   const ready = [...routines].sort((a, b) => (last[a.id] ?? '').localeCompare(last[b.id] ?? ''))[0]
@@ -87,10 +85,6 @@ function Overview() {
   return (
     <>
       <div className={styles.topRow}>
-        <span className={styles.pill}>
-          <i className={online ? styles.dot : styles.dotOff} />
-          {online ? 'Online' : 'Sem conexão'}
-        </span>
         <span className={styles.date}>{dateLabel}</span>
       </div>
 

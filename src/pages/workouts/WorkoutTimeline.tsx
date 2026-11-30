@@ -1,6 +1,8 @@
-import type { CSSProperties, ReactNode } from 'react'
-import { Check, ChevronLeft, ChevronRight, ClipboardList, Layers3, Plus, Timer, Weight } from 'lucide-react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
+import { Check, ChevronLeft, ChevronRight, Footprints, Layers3, Plus, Timer, Weight } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
+import Dialog from '../../components/ui/Dialog'
+import { useDailySteps } from '../../features/workouts/steps'
 import { activityAppearance } from '../../components/ui/activityAppearance'
 import { addDays, localDateStr, parseDate, startOfDay, startOfWeek } from '../../lib/date'
 import { useHistory, type HistoryItem } from '../../features/workouts/queries'
@@ -11,6 +13,32 @@ const weekday = new Intl.DateTimeFormat('pt-BR', { weekday: 'short' })
 const longDate = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
 const month = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
 const shortDate = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' })
+
+function StepsMetric({ day }: { day: string }) {
+  const { read, save } = useDailySteps(day)
+  const [draft, setDraft] = useState<string | null>(null)
+  const value = draft?.trim() ? Number(draft) : Number.NaN
+  const valid = Number.isInteger(value) && value >= 0 && value <= 150000
+  return <div>
+    <Footprints size={15} aria-hidden="true" /><dt>Passos</dt>
+    <dd><button type="button" className={styles.stepsButton} aria-label="Registrar passos do dia" onClick={() => {
+      save.reset()
+      setDraft(String(read.data ?? 0))
+    }}>{read.data === undefined ? '–' : fmtNum(read.data)}</button></dd>
+    {draft !== null && <Dialog title="Passos do dia" onClose={() => setDraft(null)} busy={save.isPending}>
+      <form className={styles.stepForm} onSubmit={(event) => {
+        event.preventDefault()
+        if (valid) save.mutate(value, { onSuccess: () => setDraft(null) })
+      }}>
+        <p>Informe o total de passos do dia.</p>
+        <label>Passos<input type="number" inputMode="numeric" min={0} max={150000} step={1} required value={draft}
+          disabled={save.isPending} onChange={(event) => setDraft(event.target.value)} /></label>
+        {save.isError && <p role="alert">{save.error.message}</p>}
+        <button type="submit" disabled={!valid || save.isPending}>{save.isPending ? 'Salvando…' : 'Salvar passos'}</button>
+      </form>
+    </Dialog>}
+  </div>
+}
 
 export default function WorkoutTimeline({ renderRoutines, onRegister }: { renderRoutines: () => ReactNode; onRegister: (day: string) => void }) {
   const today = startOfDay()
@@ -36,7 +64,6 @@ export default function WorkoutTimeline({ renderRoutines, onRegister }: { render
     { label: 'Volume', value: fmtNum(workouts.reduce((sum, workout) => sum + workout.volume, 0)) + ' kg', Icon: Weight },
     { label: 'Tempo', value: (seconds > 0 ? mins(seconds) : 0) + ' min', Icon: Timer },
     { label: 'Séries', value: fmtNum(workouts.reduce((sum, workout) => sum + workout.sets, 0)), Icon: Layers3 },
-    { label: 'Treinos', value: fmtNum(workouts.length), Icon: ClipboardList },
   ]
 
   function select(day: string) {
@@ -84,6 +111,7 @@ export default function WorkoutTimeline({ renderRoutines, onRegister }: { render
             {stats.map(({ label, value, Icon }) => <div key={label}>
               <Icon size={15} aria-hidden="true" /><dt>{label}</dt><dd>{value}</dd>
             </div>)}
+            <StepsMetric key={selected} day={selected} />
           </dl>
         )}
       </div>

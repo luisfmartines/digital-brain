@@ -3,7 +3,10 @@ import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../auth/useAuth'
 import { startOfDay } from '../../lib/date'
-import { useTodayHabits } from '../home/queries'
+import { useTasksSummary, useTodayHabits, useWorkoutsToday } from '../home/queries'
+import { useProfile } from '../profile/useProfile'
+import { useWater } from '../water/queries'
+import { completionPercent } from '../home/completion'
 import type { MascotMood } from '../../components/mascot/Mascot'
 
 // ---- Regras do humor (ajuste aqui) ----
@@ -68,6 +71,10 @@ function useNow() {
 export function useMascotMood(): { mood: MascotMood; celebrating: boolean } {
   const today = useTodayHabits().data
   const activity = useLastActivity().data
+  const modules = useProfile().data?.enabled_modules ?? []
+  const tasks = useTasksSummary().data
+  const workouts = useWorkoutsToday().data ?? 0
+  const water = useWater().data
   const overdue = useOverdueTasks().data ?? 0
   const now = useNow()
 
@@ -87,6 +94,13 @@ export function useMascotMood(): { mood: MascotMood; celebrating: boolean } {
     const t = window.setTimeout(() => setCelebrating(false), CELEBRATE_MS)
     return () => window.clearTimeout(t)
   }, [celebrating])
+
+  const tasksTotal = (tasks?.doneToday ?? 0) + (tasks?.dueNow ?? 0)
+  const ratios = [(water?.ml ?? 0) / (water?.goal || 2500)]
+  if (modules.includes('habits') && total) ratios.push(done / total)
+  if (modules.includes('tasks') && tasksTotal) ratios.push((tasks?.doneToday ?? 0) / tasksTotal)
+  if (modules.includes('workouts')) ratios.push(workouts)
+  if (completionPercent(ratios) > 75) return { mood: 'feliz', celebrating }
 
   if (!loaded) return { mood: 'neutro', celebrating: false }
 

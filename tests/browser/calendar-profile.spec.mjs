@@ -307,6 +307,10 @@ test('another profile shows shared details and copies a workout routine', async 
       ? [{ id: otherId, display_name: 'Ana', username: 'ana' }]
       : { id: userId, onboarding_completed: true, enabled_modules: ['workouts'] } })
   })
+  await page.route('**/rest/v1/posts?*', (route) => route.fulfill({ json: [{
+    id: 'recent-post', user_id: otherId, created_at: '2026-11-24T17:00:00Z', caption: 'Dia 100% concluído!',
+    photo_url: 'https://media.test/one.gif', workout: mediaWorkout,
+  }] }))
   await page.route('https://*.supabase.co/functions/v1/public-profile', (route) => {
     const action = route.request().postDataJSON()
     calls.push(action)
@@ -338,7 +342,10 @@ test('another profile shows shared details and copies a workout routine', async 
   await viewer.getByRole('button', { name: 'Fechar' }).click()
   await expect(page.getByText('Seguidores', { exact: true })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Fotos de treino' }).getByRole('link', { name: 'Abrir treino Treino de força' })).toHaveCount(2)
-  await expect(page.getByText('Dia 100% concluído!')).toBeVisible()
+  const recent = page.getByRole('region', { name: 'Publicações recentes' })
+  await expect(recent.getByText('Dia 100% concluído!')).toBeVisible()
+  await expect(recent.getByRole('button', { name: 'Curtir' })).toBeVisible()
+  await expect(recent.getByRole('img', { name: 'Foto 1 da publicação' })).toBeVisible()
   await page.getByRole('button', { name: /Treino de força.*1 exercício/ }).click()
   const routineDialog = page.getByRole('dialog', { name: 'Treino de força' })
   await expect(routineDialog.getByText('Agachamento')).toBeVisible()

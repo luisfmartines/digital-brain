@@ -34,3 +34,8 @@
   .float, .body, .signal, .landing .svg { animation: none !important; }
   .look, .blinkable, .root { transition: none; }
 }
+
+.opening :is(.float, .body, .signal) { animation: none; }
+.opening .blinkable { animation: neural-intro-blink 780ms ease-in-out both; }
+@keyframes neural-intro-blink { 0%, 45%, 68%, 100% { transform: scaleY(1); } 56% { transform: scaleY(.08); } }
+@media (prefers-reduced-motion: reduce) { .opening .blinkable { animation: none; } }

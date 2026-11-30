@@ -150,20 +150,6 @@ export default function ProfileActivitySections({ routines, activity, own = fals
         )) : <p className={styles.connectionDetail}>Nenhum treino compartilhado.</p>}
       </section>}
 
-      {!own && activity && <section className={styles.activitySection}>
-        <h2>Publicações recentes</h2>
-        {activity.posts.length ? activity.posts.map((post) => (
-          <article className={styles.card} key={post.id}>
-            <small>{dateLabel(post.created_at)}</small>
-            {post.caption && <strong>{post.caption}</strong>}
-            {post.workout_id && post.workout_name && (
-              <Link className={styles.button} to={'/workouts/view/' + post.workout_id}>{post.workout_name}</Link>
-            )}
-            {post.photo_url && <img className={styles.activityPhoto} src={post.photo_url} alt="Foto publicada" loading="lazy" />}
-          </article>
-        )) : <p className={styles.connectionDetail}>Nenhuma publicação visível.</p>}
-      </section>}
-
       {selected && selectedKey && <Dialog title={selected.item.name} busy={copy.isPending} onClose={() => setSelected(null)}>
         <ol className={styles.sharedExercises}>{selected.item.exercises.map((exercise, index) => (
           <li key={index}>
@@ -193,19 +179,19 @@ export default function ProfileActivitySections({ routines, activity, own = fals
   )
 }
 
-export function OwnProfileFeed({ userId }: { userId: string }) {
+export function OwnProfileFeed({ userId, viewerId = userId }: { userId: string; viewerId?: string }) {
   const feed = useFeed(userId)
 
   return (
     <section className={styles.activitySection} aria-labelledby="own-profile-activity">
-      <h2 id="own-profile-activity">Atividade recente</h2>
+      <h2 id="own-profile-activity">{viewerId === userId ? 'Atividade recente' : 'Publicações recentes'}</h2>
       {feed.isPending && <p role="status" className={styles.connectionDetail}>Carregando atividade…</p>}
       {feed.isError && <p role="alert" className={styles.connectionDetail}>
         Não foi possível carregar a atividade. <button type="button" className={styles.button} onClick={() => feed.refetch()}>Tentar novamente</button>
       </p>}
       {feed.data && (feed.data.length ? (
         <ul className={workoutStyles.list}>
-          {feed.data.map((post) => <FeedPostCard key={post.id} post={post} userId={userId} />)}
+          {feed.data.map((post) => <FeedPostCard key={post.id} post={post} userId={viewerId} />)}
         </ul>
       ) : <p className={styles.connectionDetail}>Nenhuma publicação ainda.</p>)}
     </section>
