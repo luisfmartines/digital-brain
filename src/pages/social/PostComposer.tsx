@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ChevronDown, Globe2, Send } from 'lucide-react'
+import { CheckCircle2, ChevronDown, Circle, Globe2, Send } from 'lucide-react'
 import Dialog from '../../components/ui/Dialog'
 import ActivityPicker from '../../components/ui/ActivityPicker'
 import Avatar from '../../components/ui/Avatar'
@@ -8,6 +8,12 @@ import { MAX_PHOTOS, usePublishPost, type PostAudience } from '../../features/so
 import type { ActivityCategory } from '../../features/workouts/activities'
 import { AddSocialPhoto, PhotoPreview } from './SocialPhotos'
 import styles from './Social.module.css'
+
+const audiences: Record<PostAudience, string> = {
+  everyone: 'Postar para todos',
+  club_friends: 'Somente clube e amigos',
+  friends: 'Somente amigos',
+}
 
 export default function PostComposer({ onClose, onPublished }: {
   onClose: () => void; onPublished: () => void
@@ -18,6 +24,7 @@ export default function PostComposer({ onClose, onPublished }: {
   const [category, setCategory] = useState<ActivityCategory>('Musculação')
   const [choosing, setChoosing] = useState(false)
   const [audience, setAudience] = useState<PostAudience>('friends')
+  const [choosingAudience, setChoosingAudience] = useState(false)
   const [minutes, setMinutes] = useState('')
   const [photos, setPhotos] = useState<{ id: string; file: File }[]>([])
   const [picking, setPicking] = useState(false)
@@ -61,19 +68,24 @@ export default function PostComposer({ onClose, onPublished }: {
           {publish.isError && <p className={styles.error} role="alert">{publish.error.message}</p>}
         </fieldset>
         <footer className={styles.composeFooter}>
-          <label className={styles.audience}>
+          <div className={styles.audience}>
             <span><Globe2 size={17} /> Quem pode ver?</span>
-            <select value={audience} disabled={busy} onChange={(e) => setAudience(e.target.value as PostAudience)}>
-              <option value="everyone">Postar para todos</option>
-              <option value="club_friends">Somente clube e amigos</option>
-              <option value="friends">Somente amigos</option>
-            </select>
-          </label>
+            <button type="button" aria-label={'Quem pode ver? ' + audiences[audience]} aria-haspopup="dialog" disabled={busy}
+              onClick={() => setChoosingAudience(true)}>{audiences[audience]} <ChevronDown size={16} /></button>
+          </div>
           <button className={styles.primary} type="submit" disabled={busy}>
             <Send size={17} /> {publish.isPending ? 'Publicando…' : 'Publicar treino'}
           </button>
         </footer>
       </form>
+      {choosingAudience && <Dialog title="Quem pode ver?" onClose={() => setChoosingAudience(false)} closeOnBackdrop>
+        <div className={styles.audienceChoices}>
+          {(Object.keys(audiences) as PostAudience[]).map((value) => <button key={value} type="button" aria-pressed={value === audience}
+            onClick={() => { setAudience(value); setChoosingAudience(false) }}>
+            {audiences[value]} {value === audience ? <CheckCircle2 size={19} /> : <Circle size={19} />}
+          </button>)}
+        </div>
+      </Dialog>}
       {choosing && <ActivityPicker value={category} onClose={() => setChoosing(false)} onSelect={(value) => { setCategory(value); setChoosing(false) }} />}
     </Dialog>
   )

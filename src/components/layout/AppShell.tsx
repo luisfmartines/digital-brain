@@ -1,9 +1,11 @@
-import { useEffect, useState } from 'react'
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { useEffect, useRef, useState, type TouchEvent } from 'react'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Dumbbell } from 'lucide-react'
 import AppHeader from './AppHeader'
+import SideMenu from './SideMenu'
 import CalendarConnectionNotice from './CalendarConnectionNotice'
 import BottomNav from './BottomNav'
+import { mainNavigation } from './navigation'
 import MascotFab from '../mascot/MascotFab'
 import { useProfile } from '../../features/profile/useProfile'
 import { useActiveWorkout } from '../../features/workouts/useActiveWorkout'
@@ -17,7 +19,7 @@ const PAGE_TITLES: Record<string, string> = {
   '/workouts/stats': 'Estatísticas',
   '/finance': 'Finanças',
   '/calendar': 'Calendário',
-  '/assistant': 'Assistente IA',
+  '/assistant': 'Neural',
   '/profile': 'Perfil',
 }
 
@@ -58,9 +60,12 @@ function useHideFabs() {
 
 export default function AppShell() {
   const { pathname, search } = useLocation()
+  const navigate = useNavigate()
   const { data: profile } = useProfile()
   const { data: active } = useActiveWorkout()
   const { scrolledDown, typing } = useHideFabs()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const swipe = useRef<{ x: number; y: number; id: number } | null>(null)
   const hideFabs = scrolledDown || typing
   useEnsureWaterHabit() // o hábito de água já vem pronto
 
@@ -72,10 +77,51 @@ export default function AppShell() {
     modules.includes('workouts') && !pathname.startsWith('/workouts') && (ALWAYS_SHOW_WORKOUT_FAB || !!active)
   const fabCount = Number(showAi) + Number(showWorkout)
 
+  function startSwipe(event: TouchEvent<HTMLDivElement>) {
+    swipe.current = null
+    if (event.touches.length !== 1 || typing || (!menuOpen && document.querySelector('dialog[open], [aria-modal="true"]'))) return
+    const target = event.target
+    if (!(target instanceof Element) || target.closest('input, textarea, select, [contenteditable], [data-no-page-swipe]')) return
+    for (let element: Element | null = target; element && element !== event.currentTarget; element = element.parentElement) {
+      if (element.scrollWidth > element.clientWidth && /auto|scroll/.test(getComputedStyle(element).overflowX)) return
+    }
+
+    const touch = event.touches[0]
+    swipe.current = { x: touch.clientX, y: touch.clientY, id: touch.identifier }
+  }
+
+  function finishSwipe(event: TouchEvent<HTMLDivElement>) {
+    const start = swipe.current
+    swipe.current = null
+    const touch = Array.from(event.changedTouches).find((point) => point.identifier === start?.id)
+    if (!start || !touch) return
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+    if (menuOpen) {
+      if (dx < 0) setMenuOpen(false)
+      return
+    }
+    if (dx > 0) {
+      setMenuOpen(true)
+      return
+    }
+    const pages = mainNavigation(modules)
+    const index = pages.findIndex(({ to }) => to === pathname)
+    const next = index < 0 ? undefined : pages[index + 1]
+    if (next) {
+      const root = document.documentElement
+      root.dataset.swipeTransition = ''
+      void Promise.resolve(navigate(next.to, { viewTransition: true })).finally(() => {
+        window.setTimeout(() => { delete root.dataset.swipeTransition }, 300)
+      })
+    }
+  }
+
   return (
-    <div className={styles.shell}>
-      <div className={styles.frame}>
-        <AppHeader title={isFeed ? 'Feed' : PAGE_TITLES[pathname] ?? 'Perfil'} />
+    <div className={styles.shell} onTouchStart={startSwipe} onTouchEnd={finishSwipe} onTouchCancel={() => { swipe.current = null }}>
+      <div className={styles.frame} data-menu-open={menuOpen || undefined}>
+        <AppHeader title={isFeed ? 'Feed' : PAGE_TITLES[pathname] ?? 'Perfil'} openMenu={() => setMenuOpen(true)} menuOpen={menuOpen} />
         <main className={`${styles.content} ${fabCount === 1 ? styles.contentFab : ''} ${fabCount === 2 ? styles.contentFab2 : ''}`}>
           <CalendarConnectionNotice />
           <Outlet />
@@ -95,6 +141,7 @@ export default function AppShell() {
         )}
         <BottomNav />
       </div>
+      <SideMenu open={menuOpen} onClose={() => setMenuOpen(false)} />
     </div>
   )
 }

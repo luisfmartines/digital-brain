@@ -3,22 +3,12 @@
 /* Cabeçalho do Neural */
 .hero {
   display: flex; align-items: center; gap: 14px;
-  padding: 14px; border-radius: var(--radius-lg);
+  padding: 10px 14px; border-radius: var(--radius-lg);
   background: var(--color-surface); border: 1px solid var(--color-border);
 }
-.mascot { width: clamp(60px, 21vw, 100px); aspect-ratio: 240 / 146; flex: none; }
-.heroText h1 { font-size: 20px; line-height: 1.1; }
-.heroText p { margin: 2px 0 8px; font-size: 12px; color: var(--color-text-muted); }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip {
-  display: inline-flex; align-items: center; gap: 5px;
-  padding: 3px 9px; border-radius: var(--radius-full);
-  font-size: 10.5px; font-weight: 700; letter-spacing: 0.2px;
-  color: var(--color-text); background: var(--color-surface-2);
-  border: 1px solid var(--color-border);
-}
-.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-secondary); }
-
+.mascot { width: clamp(68px, 21vw, 94px); aspect-ratio: 1; flex: none; }
+.heroText h1 { font-size: 17px; line-height: 1.1; }
+.heroText p { margin: 2px 0 0; font-size: 12px; color: var(--color-text-muted); }
 /* Conversa */
 .thread { display: flex; flex-direction: column; gap: 14px; }
 .empty { text-align: center; padding: 28px 8px 8px; }
@@ -43,7 +33,7 @@
   background: var(--color-surface); border: 1px solid var(--color-border);
   font-size: 14.5px; line-height: 1.45;
 }
-.aiBubble p { margin: 0; overflow-wrap: anywhere; }
+.aiBubble p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .aiBubble p + .card { margin-top: 10px; }
 .aiError { border-color: color-mix(in srgb, var(--color-danger) 50%, transparent); }
 .aiError p { color: var(--color-danger); }
@@ -126,4 +116,10 @@
   flex: 0 0 40px; height: 40px; display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer;
   background: var(--color-surface-2); color: var(--color-secondary); box-shadow: var(--action-outline); }
 .sendBtn:disabled { opacity: 0.4; cursor: default; }
-.hint { margin: 6px 0 0; text-align: center; font-size: 10.5px; color: var(--color-text-muted); }
+
+.expenses { display: grid; list-style: none; margin: 0; padding: 0; }
+.expenses li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--color-border); }
+.expenses li span { display: grid; overflow-wrap: anywhere; }
+.expenses small { color: var(--color-text-muted); }
+.deleteBtn { color: var(--color-danger); }
+.aiBubble .removalStatus { margin-top: 8px; color: var(--color-text-muted); }

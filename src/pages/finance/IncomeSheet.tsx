@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Info, X } from 'lucide-react'
+import { Info } from 'lucide-react'
+import Dialog from '../../components/ui/Dialog'
 import { useSetMonthlyIncome } from '../../features/finance/queries'
 import MoneyField from './MoneyField'
 import styles from './finance.module.css'
@@ -15,22 +16,20 @@ export default function IncomeSheet({ income, savingsGoal, onClose }: Props) {
   const [value, setValue] = useState(income)
 
   return (
-    <div className={styles.overlay} onClick={onClose} role="presentation">
-      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label="Renda mensal" onClick={(e) => e.stopPropagation()}>
-        <div className={styles.sheetHead}>
-          <strong>Renda mensal</strong>
-          <button type="button" className={styles.sheetClose} onClick={onClose} aria-label="Fechar"><X size={18} /></button>
-        </div>
+    <Dialog title="Renda mensal" onClose={onClose} className={styles.financeDialog} closeOnBackdrop busy={save.isPending}>
+      <form className={styles.sheetForm} onSubmit={(event) => {
+        event.preventDefault()
+        if (value > 0 && !save.isPending) save.mutate({ income: value, previousIncome: income, savingsGoal }, { onSuccess: onClose })
+      }}>
         <p className={styles.sheetNote}><Info size={14} /> Valor líquido (depois dos descontos). É a base da sua sobra no mês, a mesma que aparece na Home.</p>
         <MoneyField value={value} onChange={setValue} label="Renda mensal" autoFocus className={styles.sheetMoney} />
         {save.isError && <p className={styles.error}>{save.error instanceof Error ? save.error.message : 'Não foi possível salvar'}</p>}
         <button
-          type="button" className={styles.primary} disabled={value <= 0 || save.isPending}
-          onClick={() => save.mutate({ income: value, previousIncome: income, savingsGoal }, { onSuccess: onClose })}
+          type="submit" className={styles.primary} disabled={value <= 0 || save.isPending}
         >
           Salvar renda
         </button>
-      </div>
-    </div>
+      </form>
+    </Dialog>
   )
 }

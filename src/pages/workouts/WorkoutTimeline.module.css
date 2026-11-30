@@ -1,4 +1,4 @@
-.timeline { display: grid; gap: 12px; padding: 8px 0 16px; }
+.timeline { display: grid; gap: 14px; padding: 6px 0 8px; }
 .week { display: grid; gap: 12px; padding: clamp(8px, 3vw, 14px); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 .weekHeader { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; align-items: center; }
 .weekHeader h2 { font-size: 1rem; margin: 0; }
@@ -6,29 +6,42 @@
 .weekArrows { display: flex; gap: 4px; }
 .weekArrows button { width: 40px; height: 44px; display: grid; place-items: center; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-bg); color: var(--color-text); cursor: pointer; }
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(3px, 1vw, 6px); }
-.days button { width: 100%; min-height: 80px; display: grid; grid-template-rows: auto auto auto; gap: 4px; place-content: center; justify-items: center; text-align: center; padding: 3px 0; color: var(--color-text); background: var(--color-bg); border: 1px solid var(--color-border); border-radius: 10px; cursor: pointer; }
+.days button { width: 100%; min-height: 68px; display: grid; grid-template-rows: auto auto auto; gap: 4px; place-content: center; justify-items: center; text-align: center; padding: 3px 0; color: var(--color-text); background: transparent; border: 1px solid transparent; border-radius: 10px; cursor: pointer; }
 .days small { color: var(--color-text-muted); font-size: .65rem; }
-.days strong { font-size: 1.08rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.days button[data-trained='true'] { background: var(--color-primary-soft); }
-.days button[aria-pressed='true'] { box-shadow: 0 0 0 1px var(--color-text); border-color: var(--color-text); }
-.days button[aria-current='date'] strong { text-decoration: underline; text-underline-offset: 3px; }
+.days strong { min-width: 29px; min-height: 27px; padding: 2px 4px; display: grid; place-items: center; border: 1px solid transparent; border-radius: 99px; font-size: 1rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.days button[aria-pressed='true'] strong { border-color: var(--color-text); }
+.days button[aria-current='date'] strong { color: var(--color-secondary); }
+.days button:hover:not(:disabled) { background: var(--color-surface-2); }
 .mark { display: grid; width: 17px; height: 17px; place-items: center; border-radius: 50%; color: var(--color-text-muted); font-size: 1rem; line-height: 1; }
 .days button[data-trained='true'] .mark { color: var(--color-on-primary); background: var(--color-primary); }
 .weekArrows button:disabled, .days button:disabled { opacity: .45; cursor: default; }
 .weekCount { margin: 0; display: flex; align-items: center; gap: 6px; color: var(--color-text-muted); font-size: .77rem; }
 .weekCount svg { color: var(--color-secondary); }
-.selectedDay { display: grid; gap: 7px; padding: 0 2px; }
-.selectedDay h3 { margin: 0; font-size: .85rem; text-transform: capitalize; }
-.metrics { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: .75rem; }
-.metrics > div { display: flex; gap: 4px; }
-.metrics dt { color: var(--color-text-muted); }
-.metrics dd { margin: 0; font-weight: 800; }
-.sessions { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+.selectedDay { display: grid; gap: 12px; min-width: 0; animation: day-in 210ms cubic-bezier(.22, .8, .26, 1) both; }
+@keyframes day-in { from { opacity: .45; translate: 0 8px; } }
+.recorded { display: grid; gap: 12px; padding: clamp(10px, 3vw, 16px); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.dayHeading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; }
+.dayHeading h1 { font-size: clamp(1.125rem, 4.6vw, 1.4rem); }
+.dayHeading > span { font-size: .75rem; color: var(--color-text-muted); text-transform: capitalize; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin: 0; font-size: .75rem; }
+.metrics > div { display: grid; grid-template-columns: 1fr; justify-items: center; gap: 3px; min-width: 0; padding: 7px 2px; border-radius: 10px; background: var(--color-surface-2); }
+.metrics svg { color: var(--color-secondary); }
+.metrics dt { color: var(--color-text-muted); font-size: .72rem; }
+.metrics dd { margin: 0; text-align: center; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sessions { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 .sessions a, .history { display: flex; align-items: center; gap: 9px; padding: 9px; border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-text); text-decoration: none; background: var(--color-surface); }
-.sessions a > span { background: var(--color-primary-soft); color: var(--color-secondary); border-radius: 8px; padding: 8px; display: grid; place-items: center; }
+.sessions a { background: var(--color-surface-2); min-height: 66px; }
+.sessions a:hover { border-color: var(--color-secondary); }
+.modalityIcon { background: var(--color-primary-soft); background: color-mix(in srgb, var(--modality-color) 17%, transparent); color: var(--modality-color); color: color-mix(in srgb, var(--modality-color) 61%, var(--color-text)); border-radius: 11px; padding: 8px; display: grid; place-items: center; }
+.completed { display: inline-flex; align-items: center; gap: 3px; color: var(--color-secondary); font-size: .65rem; }
+.completed svg, .sessionChevron { flex: none; }
 .sessions a > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sessions strong, .sessions small { display: block; }
-.sessions small, .history small, .empty { color: var(--color-text-muted); font-size: .76rem; }
+.sessions small, .history small { color: var(--color-text-muted); font-size: .76rem; }
+.register { display: flex; justify-content: center; align-items: center; gap: 7px; min-height: 48px; padding: 8px; border: 1px dashed var(--color-secondary); border-radius: var(--radius-md); color: var(--color-text); background: transparent; font-weight: 800; cursor: pointer; }
+.register svg { color: var(--color-secondary); }
+.register:hover { background: var(--color-primary-soft); }
 .history { min-height: 44px; font-size: .8rem; font-weight: 800; }
 .history small { margin-left: auto; font-weight: 600; }
-.empty { margin: 0; }
+@media (max-width: 350px) { .sessionChevron { display: none; } }
+@media (prefers-reduced-motion: reduce) { .selectedDay { animation: none; } }

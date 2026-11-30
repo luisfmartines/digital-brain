@@ -1,0 +1,32 @@
+.post { display: grid; gap: 12px; min-width: 0; padding: clamp(12px, 4vw, 17px); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.heading { display: grid; justify-items: start; gap: 7px; }
+.heading h2 { font-size: 1.25rem; line-height: 1.2; overflow-wrap: anywhere; }
+.caption { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.metrics { margin: 0; display: flex; flex-wrap: wrap; gap: 12px 28px; font-variant-numeric: tabular-nums; }
+.metrics dt { font-size: .75rem; color: var(--color-text-muted); }
+.metrics dd { margin: 4px 0 0; font-size: 1rem; font-weight: 750; }
+.preview { display: grid; gap: 5px; padding-top: 10px; border-top: 1px solid var(--color-border); }
+.preview ul { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.preview li { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; gap: 11px; font-size: .87rem; overflow-wrap: anywhere; }
+.thumbnail { display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden; border-radius: 50%; background: var(--color-surface-2); color: var(--color-text-muted); }
+.thumbnail img { width: 100%; height: 100%; object-fit: cover; }
+.preview button { min-height: 44px; border: 0; background: transparent; color: var(--color-text-muted); cursor: pointer; }
+.actions { padding-top: 4px; border-top: 1px solid var(--color-border); }
+.actions button { min-width: 40px; min-height: 44px; color: var(--color-text); }
+.actions a { margin-inline-start: auto; min-height: 44px; display: flex; align-items: center; color: var(--color-text); text-decoration: none; font-size: .8rem; font-weight: 750; }
+
+.preview li strong { margin-inline-end: .22em; }
+
+.heading .category {
+  display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--activity-color) 42%, var(--color-border));
+  border-radius: 999px; background: color-mix(in srgb, var(--activity-color) 15%, var(--color-surface));
+  color: color-mix(in srgb, var(--activity-color) 65%, var(--color-text)); font-size: .8rem; font-weight: 800;
+}
+.category svg { flex: none; }
+.xp {
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; align-self: start; margin-inline-start: auto;
+  padding: 5px 8px; border-radius: 999px; background: #293119; color: var(--color-primary); font-size: .75rem; font-weight: 800;
+}
+
+:global([data-theme='light']) .heading .category { color: color-mix(in srgb, var(--activity-color) 35%, var(--color-text)); }

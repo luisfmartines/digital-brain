@@ -1,21 +1,18 @@
-import { useState } from 'react'
 import { Menu, UserPlus } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import Avatar from '../ui/Avatar'
 import { useProfile } from '../../features/profile/useProfile'
 import NotificationButton from './NotificationButton'
-import SideMenu from './SideMenu'
 import styles from './AppHeader.module.css'
 
-export default function AppHeader({ title }: { title: string }) {
+export default function AppHeader({ title, openMenu, menuOpen }: { title: string; openMenu: () => void; menuOpen: boolean }) {
   const { data: profile } = useProfile()
   const navigate = useNavigate()
-  const [menuOpen, setMenuOpen] = useState(false)
 
   return (
     <header className={styles.header}>
       <div className={styles.actions}>
-        <button type="button" className={styles.iconBtn} onClick={() => setMenuOpen(true)} aria-label="Abrir menu lateral" aria-haspopup="dialog">
+        <button type="button" className={styles.iconBtn} onClick={openMenu} aria-label="Abrir menu lateral" aria-haspopup="dialog" aria-expanded={menuOpen}>
           <Menu size={22} />
         </button>
         <span className={styles.title}>{title}</span>
@@ -29,7 +26,6 @@ export default function AppHeader({ title }: { title: string }) {
           <Avatar url={profile?.avatar_url} name={profile?.display_name} size={34} ring />
         </button>
       </div>
-      {menuOpen && <SideMenu onClose={() => setMenuOpen(false)} />}
     </header>
   )
 }

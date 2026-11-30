@@ -161,3 +161,18 @@ export function useSetMonthlyIncome() {
     onSuccess: invalidate,
   })
 }
+
+export function useDeleteTransactions() {
+  const { user } = useAuth()
+  const invalidate = useInvalidateFinance()
+  return useMutation({
+    mutationFn: async (ids: string[]) => {
+      if (!user) throw new Error('Entre novamente para excluir os lançamentos.')
+      const { data, error } = await supabase.from('transactions').update({ deleted_at: new Date().toISOString() })
+        .eq('user_id', user.id).eq('type', 'expense').is('deleted_at', null).in('id', ids).select('id')
+      if (error) throw error
+      return data.length
+    },
+    onSuccess: invalidate,
+  })
+}

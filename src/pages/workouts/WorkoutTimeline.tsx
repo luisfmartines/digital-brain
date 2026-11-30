@@ -1,6 +1,7 @@
-import { useState } from 'react'
-import { Check, ChevronLeft, ChevronRight, Dumbbell } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import type { CSSProperties, ReactNode } from 'react'
+import { Check, ChevronLeft, ChevronRight, ClipboardList, Layers3, Plus, Timer, Weight } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { activityAppearance } from '../../components/ui/activityAppearance'
 import { addDays, localDateStr, parseDate, startOfDay, startOfWeek } from '../../lib/date'
 import { useHistory, type HistoryItem } from '../../features/workouts/queries'
 import { fmtNum, mins } from './helpers'
@@ -11,10 +12,13 @@ const longDate = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', day: 'numer
 const month = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
 const shortDate = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'short' })
 
-export default function WorkoutTimeline() {
+export default function WorkoutTimeline({ renderRoutines, onRegister }: { renderRoutines: () => ReactNode; onRegister: (day: string) => void }) {
   const today = startOfDay()
   const todayKey = localDateStr(today)
-  const [selected, setSelected] = useState(todayKey)
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('day')
+  const selected = requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && requested <= todayKey
+    && localDateStr(parseDate(requested)) === requested ? requested : todayKey
   const weekStart = startOfWeek(parseDate(selected))
   const days = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index))
   const end = days[days.length - 1]
@@ -26,18 +30,27 @@ export default function WorkoutTimeline() {
     if (entries) entries.push(workout)
     else workoutsByDay.set(key, [workout])
   }
-  const trainingDays = workoutsByDay.size
   const workouts = workoutsByDay.get(selected) ?? []
   const seconds = workouts.reduce((sum, workout) => sum + workout.seconds, 0)
   const stats = [
-    { label: 'Volume (kg)', value: workouts.reduce((sum, workout) => sum + workout.volume, 0) },
-    { label: 'Séries', value: workouts.reduce((sum, workout) => sum + workout.sets, 0) },
-    { label: 'Tempo (min)', value: seconds > 0 ? mins(seconds) : 0 },
-  ].filter(({ value }) => value > 0)
+    { label: 'Volume', value: fmtNum(workouts.reduce((sum, workout) => sum + workout.volume, 0)) + ' kg', Icon: Weight },
+    { label: 'Tempo', value: (seconds > 0 ? mins(seconds) : 0) + ' min', Icon: Timer },
+    { label: 'Séries', value: fmtNum(workouts.reduce((sum, workout) => sum + workout.sets, 0)), Icon: Layers3 },
+    { label: 'Treinos', value: fmtNum(workouts.length), Icon: ClipboardList },
+  ]
+
+  function select(day: string) {
+    setParams((current) => {
+      const next = new URLSearchParams(current)
+      if (day === todayKey) next.delete('day')
+      else next.set('day', day)
+      return next
+    }, { replace: true, preventScrollReset: true })
+  }
 
   function moveWeek(amount: number) {
     const next = localDateStr(addDays(parseDate(selected), amount * 7))
-    setSelected(next > todayKey ? todayKey : next)
+    select(next > todayKey ? todayKey : next)
   }
 
   return (
@@ -45,7 +58,6 @@ export default function WorkoutTimeline() {
       <div className={styles.week}>
         <header className={styles.weekHeader}>
           <div>
-            <h2>Semana de treino</h2>
             <p>{shortDate.format(weekStart)} – {shortDate.format(end)}</p>
           </div>
           <div className={styles.weekArrows}>
@@ -61,30 +73,44 @@ export default function WorkoutTimeline() {
             const dayStatus = query.isSuccess && !future ? (trained ? ', com treino' : ', sem treino registrado') : ''
             return <button type="button" key={key} aria-label={longDate.format(day) + dayStatus} aria-pressed={selected === key}
               aria-current={key === todayKey ? 'date' : undefined} data-trained={trained || undefined}
-              disabled={future} onClick={() => setSelected(key)}>
+              disabled={future} onClick={() => select(key)}>
               <small>{weekday.format(day)}</small><strong>{day.getDate()}</strong>
               <span className={styles.mark} aria-hidden="true">{trained ? <Check size={13} strokeWidth={3} /> : '·'}</span>
             </button>
           })}
         </div>
-        {query.isSuccess && <p className={styles.weekCount}>
-          <Check size={15} aria-hidden="true" /> {trainingDays} {trainingDays === 1 ? 'dia com treino' : 'dias com treino'} na semana
-        </p>}
+        {query.isSuccess && (
+          <dl className={styles.metrics} aria-label="Totais do dia">
+            {stats.map(({ label, value, Icon }) => <div key={label}>
+              <Icon size={15} aria-hidden="true" /><dt>{label}</dt><dd>{value}</dd>
+            </div>)}
+          </dl>
+        )}
       </div>
       {query.isPending ? <p role="status">Carregando treinos…</p>
-        : query.isError ? <p role="alert">Não foi possível carregar os treinos. <button type="button" onClick={() => query.refetch()}>Tentar novamente</button></p>
-        : <div className={styles.selectedDay}>
-          <h3>{selected === todayKey ? 'Hoje' : longDate.format(parseDate(selected))}</h3>
-          {workouts.length ? <ul className={styles.sessions} aria-label="Treinos registrados no dia">
-            {workouts.map((workout) => <li key={workout.id}><Link to={'/workouts/view/' + workout.id}>
-              <span><Dumbbell size={17} /></span>
-              <div><strong>{workout.name}</strong><small>{workout.category || 'Musculação'}{workout.seconds > 0 ? ' · ' + mins(workout.seconds) + ' min' : ''}</small></div>
-              <ChevronRight size={16} />
-            </Link></li>)}
-          </ul> : <p className={styles.empty}>Nenhum treino registrado neste dia.</p>}
-          {stats.length > 0 && <dl className={styles.metrics}>{stats.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{fmtNum(value)}</dd></div>)}</dl>}
+        : query.isError ? <>
+          <p role="alert">Não foi possível carregar os treinos. <button type="button" onClick={() => query.refetch()}>Tentar novamente</button></p>
+          {renderRoutines()}
+        </>
+        : <div className={styles.selectedDay} key={selected}>
+          {workouts.length ? <section className={styles.recorded} aria-label="Treinos registrados">
+            <div className={styles.dayHeading}><h1>Treinos registrados</h1><span>{selected === todayKey ? 'Hoje' : longDate.format(parseDate(selected))}</span></div>
+            <ul className={styles.sessions} aria-label="Treinos registrados no dia">
+              {workouts.map((workout) => {
+                const category = workout.category || 'Musculação'
+                const [Icon, color] = activityAppearance(category)
+                return <li key={workout.id}><Link to={'/workouts/view/' + workout.id} viewTransition>
+                  <span className={styles.modalityIcon} style={{ '--modality-color': color } as CSSProperties}><Icon size={20} aria-hidden="true" /></span>
+                  <div><strong>{workout.name}</strong><small>{category}{workout.seconds > 0 ? ' · ' + mins(workout.seconds) + ' min' : ''}</small></div>
+                  <span className={styles.completed}><Check size={13} /> <span>Concluído</span></span>
+                  <ChevronRight className={styles.sessionChevron} size={16} aria-hidden="true" />
+                </Link></li>
+              })}
+            </ul>
+            <button className={styles.register} type="button" onClick={() => onRegister(selected)}><Plus size={19} /> Registrar novo treino</button>
+          </section> : renderRoutines()}
         </div>}
-      <Link className={styles.history} to="/workouts/stats?tab=history">Histórico de treinos <small>{month.format(parseDate(selected))}</small><ChevronRight size={16} /></Link>
+      <Link className={styles.history} to="/workouts/stats?tab=history" viewTransition>Histórico de treinos <small>{month.format(parseDate(selected))}</small><ChevronRight size={16} /></Link>
     </section>
   )
 }

@@ -7,7 +7,6 @@ import ActionSheet from '../../components/ui/ActionSheet'
 import Dialog from '../../components/ui/Dialog'
 import { Wallet as LaunchIcon } from 'lucide-react'
 import FloatingAction from '../../components/ui/FloatingAction'
-import { useOnline } from '../../hooks/useOnline'
 import { useFinanceMonth } from '../../features/finance/queries'
 import {
   buildInsight, buildSummary, dailyPace, monthElapsed, monthKey, monthLabel, recentMonths,
@@ -20,7 +19,6 @@ import RecurringTransactions, { RecurringForm } from './RecurringTransactions'
 import styles from './finance.module.css'
 
 export default function FinancePage() {
-  const online = useOnline()
   const profile = useProfile()
   const cache = useQueryClient()
   const hidden = profile.data?.hide_finances === true
@@ -119,7 +117,6 @@ export default function FinancePage() {
             </>
           )}
         </div>
-        <span className={styles.sync}><i className={online ? styles.dot : styles.dotOff} /> {online ? 'Sync Ativo' : 'Offline'}</span>
       </div>
 
       <div>

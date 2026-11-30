@@ -1,7 +1,17 @@
-dialog.sheet { position: fixed; inset: auto 0 calc(var(--nav-height) + 12px + env(safe-area-inset-bottom)); margin: 0 auto; }
+dialog.sheet {
+  position: fixed; inset: auto 0 calc(var(--nav-height) + 12px + env(safe-area-inset-bottom)); margin: 0 auto;
+  max-height: calc(100dvh - var(--nav-height) - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+}
+dialog.sheet[open] { animation: sheet-rise 260ms cubic-bezier(.19, .86, .31, 1) both; }
+@keyframes sheet-rise { from { translate: 0 min(40vh, 180px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  dialog.sheet[open] { animation: none; }
+}
 .choices { display: grid; gap: 8px; }
 .choices > :is(a, button) { min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px; text-align: left; text-decoration: none; border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-text); background: var(--color-surface-2); cursor: pointer; }
 .choices > :is(a, button):hover { border-color: var(--color-secondary); }
+.choices > button:disabled { opacity: .55; cursor: wait; }
+.choices > p { margin: 0 0 4px; color: var(--color-text-muted); font-size: .85rem; }
 .choices svg { flex: none; color: var(--color-secondary); }
 .choices strong, .choices small { display: block; }
 .choices small { color: var(--color-text-muted); margin-top: 3px; }

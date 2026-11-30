@@ -88,7 +88,7 @@ export default function RoutinePreviewPage() {
     <div className={base.screen}>
       <main className={base.frame}>
         <header className={styles.detailHead}>
-          <Link to="/workouts" className={base.back} aria-label="Voltar aos treinos"><ArrowLeft size={20} /></Link>
+          <Link to="/workouts" viewTransition className={base.back} aria-label="Voltar aos treinos"><ArrowLeft size={20} /></Link>
           <span>Rotina</span>
           {plan && <Link to={`/workouts/routines/${plan.id}/edit`} className={base.routineAction}><Pencil size={15} /> Editar rotina</Link>}
         </header>
@@ -98,7 +98,7 @@ export default function RoutinePreviewPage() {
             {plan.focus && <p>{plan.focus}</p>}
             {plan.notes && <p className={styles.routineNotes}>{plan.notes}</p>}
             <button type="button" className={base.startBtn} disabled={start.isPending}
-              onClick={() => start.mutate(plan, { onSuccess: (workoutId) => navigate(`/workouts/active/${workoutId}`) })}>
+              onClick={() => start.mutate(plan, { onSuccess: (workoutId) => navigate(`/workouts/active/${workoutId}`, { viewTransition: true }) })}>
               {start.isPending ? 'Iniciando…' : 'Iniciar treino'} <Play size={17} />
             </button>
             {start.isError && <p role="alert" className={base.error}>Não foi possível iniciar o treino. Tente novamente.</p>}
@@ -113,7 +113,7 @@ export default function RoutinePreviewPage() {
               {!!previous && <small>Último treino · {shortDate(previous.ended_at)}</small>}
             </div>
             {!plan.routine_exercises.length && <p className={base.empty}>Esta rotina ainda não tem exercícios.</p>}
-            {plan.routine_exercises.map(({ id: rowId, exercise, target_sets, rest_seconds }) => {
+            {plan.routine_exercises.map(({ id: rowId, exercise, target_sets, target_reps, rest_seconds }) => {
               const sets = previous?.workout_sets.filter((set) => set.exercise_id === exercise.id && set.completed)
                 .sort((a, b) => a.set_number - b.set_number) ?? []
               return <article className={styles.routineExercise} key={rowId}>
@@ -122,7 +122,7 @@ export default function RoutinePreviewPage() {
                   <span><strong>{exercise.name}</strong><small>{muscleLabel(exercise.muscle_group)}</small></span>
                   <ChevronRight size={17} />
                 </Link>
-                <p><Clock size={14} /> {target_sets} {target_sets === 1 ? 'série' : 'séries'} · {rest_seconds > 0 ? `${restLabel(rest_seconds)} de descanso` : 'sem descanso'}</p>
+                <p><Clock size={14} /> {target_sets} {target_sets === 1 ? 'série' : 'séries'}{target_reps ? ' × ' + target_reps + ' repetições' : ''} · {rest_seconds > 0 ? `${restLabel(rest_seconds)} de descanso` : 'sem descanso'}</p>
                 {sets.length > 0 && <table className={styles.routineSeries} aria-label={`Séries anteriores de ${exercise.name}`}>
                   <thead><tr><th scope="col">Série</th><th scope="col">Peso</th><th scope="col">Repetições</th></tr></thead>
                   <tbody>{sets.map((set) => {

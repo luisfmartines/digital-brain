@@ -1,3 +1,4 @@
+import type { NeuralFinanceResult } from '../../../supabase/functions/_shared/neuralFinanceTypes'
 import type { QueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { reconcileWaterHabit } from '../water/queries'
@@ -22,8 +23,7 @@ export interface NeuralAction {
   undo?: Undo
 }
 
-export interface NeuralReply {
-  reply: string
+export interface NeuralReply extends NeuralFinanceResult {
   actions: NeuralAction[]
 }
 

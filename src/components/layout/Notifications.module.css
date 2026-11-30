@@ -53,3 +53,8 @@ a.row:hover { background: var(--color-surface); }
 .decline { color: white; background: #aa292e; }
 .accept { color: #162000; background: #c7fa5b; }
 .timer { position: absolute; inset: auto auto 0 0; height: 3px; background: #c7fa5b; pointer-events: none; }
+
+.swipeRow { display: flex; align-items: stretch; overflow: hidden; border-radius: 12px; }
+.swipeRow[data-read="true"] { touch-action: pan-y pinch-zoom; background: var(--color-surface-2); }
+.swipeContent { order: -1; flex: 1; min-width: 0; background: var(--color-surface); }
+.deleteNotification { display: grid; place-items: center; flex: 0 0 44px; border: 0; background: transparent; color: var(--color-danger); cursor: pointer; }

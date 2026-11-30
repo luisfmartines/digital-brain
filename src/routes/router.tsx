@@ -59,6 +59,8 @@ export const router = createRouter([
           { path: '/workouts/summary/:id', element: <Pages.WorkoutSummaryPage /> },
           { path: '/workouts/view/:id', element: <Pages.WorkoutDetailPage /> },
           { path: '/workouts/exercises/:id', element: <Pages.ExerciseDetailPage /> },
+          { path: '/workouts/library', element: <Pages.TrainingLibraryPage /> },
+          { path: '/workouts/library/:planId', element: <Pages.TrainingLibraryPage /> },
           { path: '/workouts/routines/new', element: <Pages.RoutineFormPage /> },
           { path: '/workouts/routines/:id', element: <Pages.RoutinePreviewPage /> },
           { path: '/workouts/routines/:id/edit', element: <Pages.RoutineFormPage /> },

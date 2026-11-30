@@ -62,27 +62,31 @@ function renderImage(image: CanvasImageSource, width: number, height: number, ma
   )
 }
 
-export async function resizeImage(file: File, max: number): Promise<Blob> {
+export async function decodePhoto(file: File) {
   const bitmap = typeof createImageBitmap === 'function' ? await createImageBitmap(file).catch(() => null) : null
-  if (bitmap) {
-    try {
-      return await renderImage(bitmap, bitmap.width, bitmap.height, max)
-    } finally {
-      bitmap.close()
-    }
-  }
+  if (bitmap) return { source: bitmap, width: bitmap.width, height: bitmap.height, release: () => bitmap.close() }
 
   // WebViews can display images whose format their ImageBitmap decoder does not support.
   const url = URL.createObjectURL(file)
+  const image = new Image()
   try {
-    const image = new Image()
     await new Promise<void>((resolve, reject) => {
       image.onload = () => resolve()
       image.onerror = () => reject(new Error('Não foi possível abrir esta foto. Escolha outra imagem.'))
       image.src = url
     })
-    return await renderImage(image, image.naturalWidth, image.naturalHeight, max)
-  } finally {
+    return { source: image, width: image.naturalWidth, height: image.naturalHeight, release: () => URL.revokeObjectURL(url) }
+  } catch (error) {
     URL.revokeObjectURL(url)
+    throw error
+  }
+}
+
+export async function resizeImage(file: File, max: number): Promise<Blob> {
+  const image = await decodePhoto(file)
+  try {
+    return await renderImage(image.source, image.width, image.height, max)
+  } finally {
+    image.release()
   }
 }

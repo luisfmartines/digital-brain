@@ -66,7 +66,7 @@ test('calendar switches periods and saves an event on the selected day', async (
   await page.getByRole('link', { name: 'Novo evento' }).click()
   await expect(page.getByLabel('Data de início')).toHaveValue('2026-11-24')
   await page.getByLabel('Título do evento').fill('Treino de corrida')
-  await page.getByRole('button', { name: 'Saúde' }).click()
+  await page.getByRole('group', { name: 'Categoria', exact: true }).getByRole('button', { name: 'Saúde' }).click()
   await page.getByRole('button', { name: 'Salvar evento' }).click()
   const event = page.getByRole('link', { name: /Treino de corrida/ })
   await expect(event).toContainText('09:00 · Saúde')
@@ -109,7 +109,7 @@ test('profile persists the theme and the header keeps the friends action', async
 
 test('updates active modules and hides finances across navigation and reload', async ({ page }) => {
   await page.goto('/profile')
-  await expect(page.getByText('Streak somado')).toBeVisible()
+  await expect(page.getByRole('img', { name: '5 dias de sequência' })).toBeVisible()
   const financeModule = page.getByRole('checkbox', { name: 'Finanças e Capital' })
   await financeModule.click()
   await expect(financeModule).toBeChecked()
@@ -275,7 +275,7 @@ test('connected calendar reads Google events and sends new events to the same ag
   await page.goto('/calendar?view=day&date=2026-11-24')
   await expect(page.getByRole('link', { name: /Feriado no Google/ })).toContainText('Dia inteiro · Google Agenda · Refeições')
   await page.getByRole('link', { name: 'Novo evento' }).click()
-  await page.getByRole('button', { name: 'Saúde', exact: true }).click()
+  await expect(page.getByRole('group', { name: 'Categoria', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: /^Calendário do Google,/ }).click()
   await page.getByRole('dialog', { name: 'Calendário do Google' }).getByRole('button', { name: 'Refeições' }).click()
   await expect(page.getByRole('option', { name: 'Feriados' })).toHaveCount(0)
@@ -283,7 +283,7 @@ test('connected calendar reads Google events and sends new events to the same ag
   await page.getByRole('button', { name: 'Salvar evento' }).click()
   await expect(page.getByRole('link', { name: /Enviado ao Google/ })).toContainText('09:00–10:00 · Google Agenda')
   expect(received).toHaveLength(1)
-  expect(received[0]).toMatchObject({ title: 'Enviado ao Google', calendarId: 'meals@google.test', category: 'health', start: '2026-11-24T12:00:00.000Z', reminderMinutes: 10 })
+  expect(received[0]).toMatchObject({ title: 'Enviado ao Google', calendarId: 'meals@google.test', category: 'personal', start: '2026-11-24T12:00:00.000Z', reminderMinutes: 10 })
 })
 
 test('another profile shows shared details and copies a workout routine', async ({ page }) => {
@@ -365,7 +365,7 @@ test('another profile shows shared details and copies a workout routine', async 
 
 test('home progress is left-aligned and the workout tabs share the full bar', async ({ page }) => {
   await page.goto('/')
-  const card = page.getByRole('region', { name: 'Progresso de hoje' })
+  const card = page.getByRole('region', { name: 'Resumo do dia' })
   const percentage = card.getByText(/^\d+%$/)
   const caption = card.getByText('concluído hoje', { exact: true })
   await expect(card).toHaveCSS('text-align', 'left')
@@ -389,6 +389,7 @@ test('home progress is left-aligned and the workout tabs share the full bar', as
   const tabs = page.getByRole('tablist')
   const training = tabs.getByRole('tab', { name: 'Treinamento' })
   const ranking = tabs.getByRole('tab', { name: 'Classificação' })
+  await expect(tabs.getByRole('tab', { name: 'Feed', exact: true })).toHaveCount(0)
   await expect(training).toHaveAttribute('aria-selected', 'true')
   const statistics = page.getByRole('link', { name: 'Estatísticas', exact: true })
   for (const width of [320, 390, 1024]) {
@@ -437,7 +438,7 @@ test('own profile shows routines above the settings and its feed posts at the en
   const activity = page.getByRole('region', { name: 'Atividade recente' })
   expect(routines.y).toBeLessThan(settings.y)
   expect((await activity.boundingBox()).y).toBeGreaterThan(deleteButton.y + deleteButton.height)
-  await expect(activity.getByRole('button', { name: 'Ver treino completo: Treino publicado' })).toBeVisible()
+  await expect(activity.getByRole('link', { name: 'Ver treino completo: Treino publicado' })).toBeVisible()
   await expect(activity.getByRole('button', { name: 'Comentários' })).toBeVisible()
 })
 
@@ -523,24 +524,26 @@ test('Expo WebView keeps the home dashboard within the screen with all modules e
   expect(await notes.evaluate((element) => element.scrollWidth)).toBeLessThanOrEqual(320)
   expect(await page.evaluate(() => document.scrollingElement.scrollWidth)).toBe(320)
 
-  const progress = page.getByRole('region', { name: 'Progresso de hoje' })
+  const progress = page.getByRole('region', { name: 'Resumo do dia' })
   const water = page.getByRole('button', { name: 'Adicionar 500 ml de água' })
   await expect(progress).toBeInViewport({ ratio: 1 })
   await expect(water).toBeInViewport({ ratio: 1 })
   const greeting = page.getByRole('heading', { name: 'Olá, Ana', exact: true })
   await expect(greeting.locator('span')).toHaveText('Ana')
   await expect(greeting.locator('span')).toHaveCSS('color', 'rgb(203, 252, 85)')
-  await expect(progress.locator('svg').first()).toHaveCSS('color', 'rgb(203, 252, 85)')
-  await expect(page.getByText('Sua mente está limpa, 0 prioridades agendadas para hoje.')).toBeVisible()
-  const budgetStatus = page.getByText('No orçamento', { exact: true })
-  const [statusBox, balanceBox] = await Promise.all([budgetStatus.boundingBox(), page.getByText('Saldo do mês', { exact: true }).locator('..').boundingBox()])
-  expect(statusBox.x).toBeGreaterThan(balanceBox.x + balanceBox.width)
-  expect(statusBox.y + statusBox.height / 2).toBeCloseTo(balanceBox.y + balanceBox.height / 2, 0)
+  await expect(progress.getByRole('link', { name: 'Água' }).locator('svg').first()).toHaveCSS('color', 'rgb(203, 252, 85)')
+  await expect(page.getByText(/Sua mente está limpa/)).toHaveCount(0)
+  const balance = page.getByRole('link', { name: /Saldo do mês/ })
+  const nextWorkout = page.getByRole('region', { name: 'Próximo treino' })
+  const [balanceBox, workoutBox] = await Promise.all([balance.boundingBox(), nextWorkout.boundingBox()])
+  expect(balanceBox.y).toBeCloseTo(workoutBox.y, 0)
+  expect(balanceBox.width).toBeCloseTo(workoutBox.width, 0)
   await expect(page.getByRole('region', { name: 'Nível', exact: true })).toHaveCount(0)
   await expect(page.getByPlaceholder(/Pergunte ao Neural/)).toHaveCount(0)
   const mascotShortcut = page.getByRole('button', { name: 'Assistente de IA' })
   await expect(mascotShortcut).toBeVisible()
-  await expect(mascotShortcut.locator('svg path').first()).toHaveCSS('fill', 'rgb(203, 252, 85)')
+  await expect(mascotShortcut).toHaveCSS('width', '82px')
+  await expect(mascotShortcut.locator('svg path[class*="soma"]').first()).toHaveCSS('fill', 'rgb(255, 255, 255)')
   expect(await page.evaluate(() => {
     document.scrollingElement.scrollLeft = 500
     return window.scrollX
@@ -555,10 +558,11 @@ test('Neural keeps Enter as a newline and sends the draft only on submit', async
   })
   await page.goto('/assistant')
   const composer = page.getByRole('textbox', { name: 'Mensagem para o Neural' })
-  const mascot = page.locator('header svg[viewBox="0 0 240 146"] path').first()
+  const mascot = page.locator('header svg[viewBox="0 0 240 240"] path[class*="soma"]').first()
   const send = page.getByRole('button', { name: 'Enviar', exact: true })
   await expect(composer).toHaveAttribute('enterkeyhint', 'enter')
-  await expect(mascot).toHaveCSS('fill', 'rgb(203, 252, 85)')
+  await expect(mascot).toHaveCSS('fill', 'rgb(255, 255, 255)')
+  await expect(page.locator('header svg path[class*="nucleus"]')).toHaveCSS('fill', 'rgb(0, 0, 0)')
   await expect(send).toHaveCSS('color', 'rgb(203, 252, 85)')
   await page.getByRole('button', { name: 'Gastei R$ 35 no Uber' }).click()
   await expect(composer).toHaveValue('Gastei R$ 35 no Uber')
@@ -578,7 +582,7 @@ test('Neural keeps Enter as a newline and sends the draft only on submit', async
   await page.getByRole('button', { name: 'Tema claro' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await page.goto('/assistant')
-  await expect(mascot).toHaveCSS('fill', 'rgb(77, 98, 14)')
+  await expect(mascot).toHaveCSS('fill', 'rgb(255, 255, 255)')
   await expect(send).toHaveCSS('color', 'rgb(77, 98, 14)')
 })
 
@@ -666,6 +670,7 @@ test('Google Calendar events open in the app and can be edited and deleted', asy
     summary: 'Consulta', description: 'Levar exames', location: 'Clínica',
     start: { dateTime: '2026-11-24T12:00:00Z' }, end: { dateTime: '2026-11-24T13:00:00Z' },
     etag: '"v1"', organizer: { self: true }, reminders: { useDefault: true },
+    extendedProperties: { private: { digitalBrainCategory: 'health' } },
   }
   await page.route('https://*.supabase.co/rest/v1/google_tokens**', (route) =>
     route.fulfill({ json: [{ user_id: userId }] }))
@@ -696,7 +701,7 @@ test('Google Calendar events open in the app and can be edited and deleted', asy
   await expect(page.getByLabel('Notas')).toHaveValue('Levar exames')
   await expect(page.getByText('Clínica')).toBeVisible()
   await page.getByLabel('Título do evento').fill('Consulta de retorno')
-  await page.getByRole('button', { name: 'Saúde' }).click()
+  await expect(page.getByRole('group', { name: 'Categoria', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Salvar evento' }).click()
   const saved = page.getByRole('link', { name: /Consulta de retorno/ })
   await expect(saved).toContainText('Saúde')
@@ -705,4 +710,29 @@ test('Google Calendar events open in the app and can be edited and deleted', asy
   await page.getByRole('button', { name: 'Confirmar exclusão' }).click()
   await expect(saved).toHaveCount(0)
   await expect(page.getByText('Nenhum compromisso neste dia.')).toBeVisible()
+})
+
+test('allows a connected Google calendar to categorize a task', async ({ page }) => {
+  await page.route('**/rest/v1/profiles?*', (route) => route.fulfill({ json: {
+    id: userId, display_name: 'Ana', onboarding_completed: true, enabled_modules: ['tasks', 'calendar'],
+  } }))
+  await page.route('https://*.supabase.co/rest/v1/google_tokens**', (route) => route.fulfill({ json: { user_id: userId } }))
+  await page.route('**/functions/v1/google-calendar-create-event', (route) =>
+    route.fulfill({ json: { calendars: [{ id: 'study', name: 'Estudos', primary: true, writable: true }] } }))
+  let task
+  await page.route('**/rest/v1/tasks*', (route) => {
+    if (route.request().method() === 'POST') {
+      task = { ...route.request().postDataJSON(), id: 'study-task' }
+      return route.fulfill({ status: 201 })
+    }
+    const pending = new URL(route.request().url()).searchParams.get('completed_at') === 'is.null'
+    return route.fulfill({ json: pending && task ? [task] : [] })
+  })
+  await page.goto('/tasks/new')
+  await page.getByRole('button', { name: /Categoria do Google Agenda/ }).click()
+  await page.getByRole('dialog', { name: 'Categoria do Google Agenda' }).getByRole('button', { name: 'Estudos' }).click()
+  await page.getByRole('textbox', { name: /Nome da tarefa/ }).fill('Revisar conteúdo')
+  await page.getByRole('button', { name: 'Salvar tarefa' }).click()
+  await expect(page.getByRole('button', { name: 'Estudos (1)' })).toBeVisible()
+  expect(task).toMatchObject({ google_calendar_id: 'study', google_calendar_name: 'Estudos' })
 })

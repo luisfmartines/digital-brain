@@ -3,8 +3,6 @@
 .fab {
   position: fixed;
   z-index: 8;
-  width: 96px;
-  height: 58px;
   bottom: var(--fab-offset);
   right: var(--fab-right);
 

@@ -2,21 +2,23 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { X, type LucideIcon } from 'lucide-react'
 import styles from './Dialog.module.css'
 
-export default function Dialog({ title, children, onClose, busy = false, className, closeIcon: CloseIcon = X, closeLabel = 'Fechar' }: {
+export default function Dialog({ title, children, onClose, busy = false, open = true, closeOnBackdrop = false, className, closeIcon: CloseIcon = X, closeLabel = 'Fechar' }: {
   title: string; children: ReactNode; onClose: () => void; busy?: boolean; className?: string
-  closeIcon?: LucideIcon; closeLabel?: string
+  closeIcon?: LucideIcon; closeLabel?: string; open?: boolean; closeOnBackdrop?: boolean
 }) {
   const panel = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
   useEffect(() => {
     const node = panel.current
-    node?.showModal()
+    if (open) node?.showModal()
+    else node?.close()
     return () => { node?.close() }
-  }, [])
+  }, [open])
 
   return (
     <dialog ref={panel} className={className ? styles.dialog + ' ' + className : styles.dialog} aria-labelledby={titleId}
+      onClick={closeOnBackdrop ? (event) => { if (!busy && event.target === event.currentTarget) onClose() } : undefined}
       onCancel={(event) => { event.preventDefault(); if (!busy) onClose() }}>
       <div className={styles.panel}>
         <header className={styles.header}>

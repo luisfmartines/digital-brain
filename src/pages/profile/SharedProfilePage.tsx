@@ -3,7 +3,7 @@ import { Navigate, useParams } from 'react-router-dom'
 import ProfileAvatar from './ProfileAvatar'
 import { useAuth } from '../../features/auth/useAuth'
 import { useProfileActivity, useSharedProfile } from '../../features/social/sharedProfile'
-import ProfileActivitySections, { ProfileCounts, ProfilePhotos } from './ProfileActivity'
+import ProfileActivitySections, { ProfileCounts, ProfilePhotos, ProfileStreak } from './ProfileActivity'
 import { useBackNavigation } from '../../hooks/useBackNavigation'
 import styles from './Profile.module.css'
 
@@ -28,7 +28,7 @@ export default function SharedProfilePage() {
         <div className={styles.person}>
           <ProfileAvatar url={avatar} name={name ?? username} size={64} />
           <div>
-            <h1>{name || username || 'Perfil'}</h1>
+            <div className={styles.profileName}><h1>{name || username || 'Perfil'}</h1><ProfileStreak days={activity.data?.streak} /></div>
             {username && <small>@{username} · </small>}<small>Nível {level ?? 1}</small>
           </div>
         </div>

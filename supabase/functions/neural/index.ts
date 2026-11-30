@@ -12,6 +12,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { EVENT_CATEGORIES, TASK_CATEGORIES, eventCategory, taskCategory } from "../_shared/planningCategories.ts";
 import { createGoogleEvent, GoogleCalendarError } from "../_shared/googleCalendar.ts";
+import { financeTools, quickFinanceRequest, runFinanceTool } from "./finance.ts";
+import type { NeuralFinanceResult } from "../_shared/neuralFinanceTypes.ts";
 import { findExercises, type Exercise } from "./exerciseSearch.ts";
 
 const CORS = {
@@ -55,6 +57,7 @@ const EXERCISE_SEARCH = {
 
 const TOOLS = [
   EXERCISE_SEARCH,
+  ...financeTools,
   {
     name: "registrar_transacao",
     description: "Registra um gasto (despesa) ou uma entrada de dinheiro (receita) nas finanças do usuário.",
@@ -552,6 +555,16 @@ Deno.serve(async (req) => {
   const explicitWorkout = requestedWorkout(latest);
 
   const tz = tzInfo(Number(input.tzOffsetMinutes));
+  async function financeResult(call: Call): Promise<NeuralFinanceResult> {
+    try { return await runFinanceTool(db, u.user!.id, tz.date, call); }
+    catch (error) {
+      console.error("Erro ao consultar despesas", error);
+      return { reply: "Não consegui consultar seus gastos agora. Tente novamente." };
+    }
+  }
+  const quickFinance = quickFinanceRequest(latest);
+  if (quickFinance) return json({ ...(await financeResult(quickFinance)), actions: [] });
+
   const hb = await db.from("habits").select("id, name").is("deleted_at", null).is("archived_at", null).limit(60);
   const ctx: Ctx = { db, tz, userId: u.user.id, exercises: new Map(), habits: hb.data ?? [] };
 
@@ -565,6 +578,7 @@ REGRAS
 - Quando o usuário pedir para registrar ou criar algo, USE as ferramentas. Nunca diga que fez algo sem chamar a ferramenta.
 - Crie uma entrada por item pedido, mesmo quando a mensagem lista várias tarefas ou eventos. Chame a ferramenta de cada item separadamente e classifique cada um pelo próprio conteúdo.
 - Respeite a categoria pedida para cada item. Quando implícita, use meeting para reuniões, health para consultas ou cuidados de saúde, work para outras atividades profissionais e personal para assuntos pessoais. Para tarefas também use fitness para condicionamento físico e mindset para reflexão ou mentalidade. Uma reunião de trabalho fica em Reunião se o usuário não especificar outra categoria.
+- Para consultar gastos já registrados, use consultar_gastos. Para remoções, use selecionar_gastos_para_excluir com as descrições e a quantidade solicitadas. O usuário confirma a remoção no app.
 - Dinheiro em reais. "gastei/paguei/comprei" = despesa; "recebi/ganhei/caiu na conta" = receita.
 - Converta "hoje", "amanhã", "sexta", "às 18h" usando a data e hora de agora e envie datas em ISO 8601 com o fuso ${tz.offStr}.
 - Se faltar um dado essencial (valor do gasto, horário do evento), faça UMA pergunta curta em vez de chutar.
@@ -640,7 +654,9 @@ Nesta etapa responda apenas sobre o treino. As outras ações pedidas serão pro
       llm.text = "";
     }
   }
-  for (const call of llm.calls.slice(0, 6)) {
+  const financeCall = llm.calls.find(({ name }) => financeTools.some((tool) => tool.name === name));
+  const finance = financeCall ? await financeResult(financeCall) : null;
+  for (const call of llm.calls.filter(({ name }) => !financeTools.some((tool) => tool.name === name)).slice(0, 6)) {
     try { actions.push(await runTool(call, ctx)); }
     catch (e) {
       if (e instanceof UserError) problems.push(e.message);
@@ -656,5 +672,6 @@ Nesta etapa responda apenas sobre o treino. As outras ações pedidas serão pro
   if (problems.length) reply = actions.length ? `${reply} ${problems[0]}` : problems[0];
   if (!reply) reply = "Não entendi bem. Pode explicar de outro jeito?";
 
-  return json({ reply, actions, model: llm.model });
+  if (finance) reply = actions.length ? reply + "\n\n" + finance.reply : finance.reply;
+  return json({ reply, actions, removal: finance?.removal, model: llm.model });
 });

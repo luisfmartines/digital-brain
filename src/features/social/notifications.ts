@@ -71,6 +71,20 @@ export function useReadNotifications() {
   })
 }
 
+export function useDeleteNotification() {
+  const { user } = useAuth()
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      if (!user) throw new Error('Entre novamente para excluir a notificação.')
+      const { error } = await supabase.from('app_notifications').delete()
+        .eq('id', id).eq('recipient_id', user.id).not('read_at', 'is', null)
+      if (error) throw new Error('Não foi possível excluir a notificação.')
+    },
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['social', 'notifications'] }),
+  })
+}
+
 export function useInviteWorkout(workoutId: string) {
   const { user } = useAuth()
   return useMutation({

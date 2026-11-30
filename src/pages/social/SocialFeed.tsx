@@ -14,7 +14,7 @@ const SECTIONS = [
   ['friends', 'Amigos'], ['explore', 'Explorar'], ['communities', 'Comunidades'], ['challenges', 'Desafios'],
 ] as const
 
-function Posts({ explore }: { explore: boolean }) {
+function Posts({ explore = false }: { explore?: boolean }) {
   const { user } = useAuth()
   const feed = useFeed(undefined, explore ? 'explore' : 'friends')
   if (feed.isPending) return <p className={styles.empty} role="status">Carregando publicações…</p>
@@ -38,17 +38,17 @@ export default function SocialFeed() {
   }
 
   return (
-    <div className={`${styles.stack} ${styles.floatSpace}`}>
+    <div className={`${styles.stack} ${styles.floatSpace}`} data-posts={showingPosts || undefined}>
       <nav className={styles.tabs} aria-label="Seções do feed">
-        {SECTIONS.map(([id, label]) => <Link key={id} to={'/?tab=feed&section=' + id} aria-current={section === id ? 'page' : undefined}>{label}</Link>)}
+        {SECTIONS.map(([id, label]) => <Link key={id} to={'/?tab=feed&section=' + id} viewTransition aria-current={section === id ? 'page' : undefined}>{label}</Link>)}
       </nav>
       {showingPosts && <>
         <section className={styles.intro}>
           {section === 'friends' ? <>
-            <div><h1>Amigos</h1><p>Acompanhe quem você segue.</p></div>
+            <div><h1>Amigos</h1></div>
             <Link className={styles.textLink} to="/friends/add"><UserPlus size={16} /> Buscar amigos</Link>
           </> : <>
-            <div><h1>Explorar</h1><p>Descubra publicações compartilhadas por outras pessoas.</p></div>
+            <div><h1>Explorar</h1></div>
             <Link className={styles.textLink} to="/friends/add"><Search size={16} /> Buscar pessoas</Link>
           </>}
         </section>

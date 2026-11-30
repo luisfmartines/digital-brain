@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  ArrowRight, Check, CheckCircle2, ChevronRight, Clock, Droplet, Flame, Lightbulb, Dumbbell, Play, Wallet,
+  ArrowRight, Check, CheckCircle2, ChevronDown, ChevronRight, Droplet, Flame, Dumbbell, Play, Wallet,
   type LucideIcon,
 } from 'lucide-react'
 import { useProfile } from '../../features/profile/useProfile'
@@ -13,22 +13,14 @@ import ShareActivity from '../../components/ui/ShareActivity'
 import MonthlySummary from './MonthlySummary'
 import SocialFeed from '../social/SocialFeed'
 import { useLastPerformed, useRoutines, useStartWorkout } from '../../features/workouts/queries'
-import { estimateMinutes, muscleLabel } from '../../features/workouts/utils'
+import { useTasks, useToggleTask } from '../../features/tasks/queries'
+import RoutineThumbnailStack from '../workouts/RoutineThumbnailStack'
+import routineStyles from '../workouts/workouts.module.css'
 import { useOnline } from '../../hooks/useOnline'
-import { dayOfYear } from '../../lib/date'
 import { formatBRL } from '../../features/onboarding/utils'
 import styles from './Home.module.css'
 
-const QUOTES = [
-  'O impulso cognitivo nasce da eliminação da fadiga de escolher.',
-  'Pequenas ações, repetidas diariamente, tornam-se identidade.',
-  'O que é programado é feito.',
-  'Consistência supera intensidade quando ela não é sustentável.',
-  'Proteja a sequência, não o humor.',
-]
-
-function taskLine(t: { due_at: string | null; notes: string | null } | null) {
-  if (!t) return 'Adicione sua primeira tarefa'
+function taskLine(t: { due_at: string | null; notes: string | null }) {
   if (!t.due_at) return t.notes ?? 'Sem horário definido'
   const d = new Date(t.due_at)
   const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
@@ -56,19 +48,15 @@ function Overview() {
   const modules: string[] = profile?.enabled_modules ?? []
   const has = (m: string) => modules.includes(m)
   const firstName = profile?.display_name?.split(' ')[0] ?? ''
-  const today = tasks.data?.today ?? 0
+  const [expanded, setExpanded] = useState(false)
+  const taskList = useTasks(expanded && has('tasks'))
+  const toggleTask = useToggleTask()
+  const preview = tasks.data?.next
+  const visibleTasks = expanded ? [...(taskList.data?.pending ?? []), ...(taskList.data?.done ?? [])] : preview ? [{ ...preview, completed_at: null }] : []
 
   const now = new Date()
   const dateLabel = now.toLocaleDateString('pt-BR', { weekday: 'short', month: 'short', day: 'numeric' })
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-  const elapsed = now.getDate() / daysInMonth
-  const remainingDays = daysInMonth - now.getDate() + 1
-
-  const fin = finance.data
-  const margin = fin?.margin ?? 0
-  const onTrack = !fin || (margin >= 0 && (fin.income === 0 || fin.spent / fin.income <= elapsed + 0.05))
-  const burn = Math.max(0, margin) / remainingDays
-
+  const margin = finance.data?.margin ?? 0
   const habitList = habits.data?.habits ?? []
   const doneCount = habitList.filter((h) => h.done).length
   const streak = habits.data?.streak ?? 0
@@ -91,8 +79,6 @@ function Overview() {
 
   // Rotina "pronta hoje": a que você treinou há mais tempo
   const ready = [...routines].sort((a, b) => (last[a.id] ?? '').localeCompare(last[b.id] ?? ''))[0]
-  const readyMuscles = ready ? [...new Set(ready.routine_exercises.map((x) => muscleLabel(x.exercise.muscle_group)))].slice(0, 2).join(' & ') : ''
-
   function startReady() {
     if (!ready) return navigate('/workouts/routines/new')
     startWorkout.mutate(ready, { onSuccess: (id) => navigate(`/workouts/active/${id}`) })
@@ -108,11 +94,17 @@ function Overview() {
         <span className={styles.date}>{dateLabel}</span>
       </div>
 
-      <MonthlySummary />
       <h1 className={styles.hello}>Olá{firstName && <>{', '}<span>{firstName}</span></>}</h1>
-      <p className={styles.sub}>Sua mente está limpa, {today} {today === 1 ? 'prioridade agendada' : 'prioridades agendadas'} para hoje.</p>
-
-      <section className={styles.hero} aria-label="Progresso de hoje">
+      <section className={styles.hero} aria-label="Resumo do dia">
+        <div className={styles.sectionRow}>
+          <h2>Resumo do dia</h2>
+          <ShareActivity iconOnly label="Compartilhar meu dia" card={{ kind: 'day', title: 'Meu progresso', subtitle: dateLabel,
+            highlight: overall + '%', highlightLabel: 'concluído hoje', metrics: rows.map((row) => ({ label: row.label, value: row.text })),
+            completed: [
+              ...(has('habits') ? habitList.filter((habit) => habit.done).map((habit) => habit.name) : []),
+              ...(has('tasks') ? (tasks.data?.completedTitles ?? []) : []),
+            ] }} />
+        </div>
         <div className={styles.heroPct}>
           <strong>{overall}%</strong>
           <small>concluído hoje</small>
@@ -135,31 +127,39 @@ function Overview() {
         </ul>
       </section>
 
-      <div className={styles.sectionRow}>
-        <h2>Resumo do dia</h2>
-        <ShareActivity label="Compartilhar meu dia" card={{ kind: 'day', title: 'Meu progresso', subtitle: dateLabel,
-          highlight: overall + '%', highlightLabel: 'concluído hoje', metrics: rows.map((row) => ({ label: row.label, value: row.text })),
-          completed: [
-            ...(has('habits') ? habitList.filter((habit) => habit.done).map((habit) => habit.name) : []),
-            ...(has('tasks') ? (tasks.data?.completedTitles ?? []) : []),
-          ] }} />
-      </div>
-
       {has('tasks') && (
         <section className={styles.card}>
           <div className={styles.cardHead}>
             <span className={styles.iconBox}><CheckCircle2 size={18} /></span>
             <div className={styles.titleBox}>
-              <span className={styles.cap}>Próxima tarefa</span>
-              <strong>{tasks.data?.next?.title ?? 'Nenhuma tarefa ainda'}</strong>
+              <strong>Tarefas</strong>
+              <span className={styles.cap}>{tasks.data?.pending ?? 0} {tasks.data?.pending === 1 ? 'pendente' : 'pendentes'}</span>
             </div>
-            <span className={styles.badge}>{tasks.data?.pending ?? 0} {tasks.data?.pending === 1 ? 'pendente' : 'pendentes'}</span>
+            <button type="button" className={styles.expand} aria-expanded={expanded}
+              onClick={() => setExpanded((open) => !open)}>
+              {expanded ? 'Recolher' : 'Ver todas'} <ChevronDown size={16} />
+            </button>
           </div>
-          <Link to="/routine?tab=tasks" className={styles.strip}>
-            <Clock size={14} />
-            <span className={styles.stripText}>{taskLine(tasks.data?.next ?? null)}</span>
-            <ArrowRight size={14} />
-          </Link>
+          {expanded && taskList.isPending && <p className={styles.meta} role="status">Carregando tarefas…</p>}
+          {expanded && taskList.isError && <p role="alert">Não foi possível carregar as tarefas. <button type="button" onClick={() => taskList.refetch()}>Tentar novamente</button></p>}
+          {toggleTask.isError && <p role="alert">Não foi possível atualizar a tarefa.</p>}
+          {visibleTasks.length > 0 && <ul className={styles.taskList}>
+            {visibleTasks.map((task) => (
+              <li key={task.id}>
+                <button type="button" className={styles.habit} aria-pressed={!!task.completed_at}
+                  aria-label={(task.completed_at ? 'Reabrir ' : 'Concluir ') + task.title}
+                  disabled={toggleTask.isPending} onClick={() => toggleTask.mutate({ id: task.id, done: !!task.completed_at })}>
+                  <span className={styles.box + (task.completed_at ? ' ' + styles.boxOn : '')}>{task.completed_at && <Check size={12} />}</span>
+                  <span className={styles.titleBox}><strong className={task.completed_at ? styles.struck : ''}>{task.title}</strong><small className={styles.meta}>{taskLine(task)}</small></span>
+                </button>
+              </li>
+            ))}
+          </ul>}
+          {!visibleTasks.length && !(expanded ? taskList.isPending || taskList.isError : tasks.isPending) && (
+            <Link to="/routine?tab=tasks" className={styles.strip}>
+              <span className={styles.stripText}>Abrir tarefas</span><ArrowRight size={14} />
+            </Link>
+          )}
         </section>
       )}
 
@@ -191,48 +191,28 @@ function Overview() {
         </section>
       )}
 
-      {has('workouts') && (
-        <section className={styles.card}>
-          <div className={styles.cardHead}>
-            <span className={styles.iconBox}><Dumbbell size={18} /></span>
-            <div className={styles.titleBox}>
-              <span className={styles.cap}>{workoutsToday > 0 && ready ? 'Próximo treino' : 'Treino sugerido'}</span>
-              <strong>{ready?.name ?? 'Nenhuma rotina ainda'}</strong>
+      {(has('workouts') || has('finance')) && <div className={styles.compactGrid}>
+        {has('workouts') && <section className={routineStyles.routine} aria-label="Próximo treino">
+          <span className={styles.cap}>Próximo treino</span>
+          {ready ? <>
+            <RoutineThumbnailStack exercises={ready.routine_exercises} />
+            <div className={routineStyles.routineInfo}>
+              <h2><Link className={routineStyles.routinePreviewHit} to={'/workouts/routines/' + ready.id} viewTransition>{ready.name}</Link></h2>
+              <small>{ready.routine_exercises.length} {ready.routine_exercises.length === 1 ? 'exercício' : 'exercícios'}</small>
             </div>
-            <button type="button" className={styles.start} onClick={startReady} disabled={startWorkout.isPending}><Play size={11} /> {ready ? 'Iniciar' : 'Criar'}</button>
-          </div>
-          <div className={styles.footRow}>
-            <span>{ready ? (ready.focus ?? (readyMuscles || 'Pronto quando você estiver')) : 'Crie sua primeira rotina'}</span>
-            {ready && <span className={styles.accent}>{ready.routine_exercises.length} exercícios • {estimateMinutes(ready.routine_exercises)} min</span>}
-          </div>
-        </section>
-      )}
+          </> : <p className={styles.meta}>Nenhuma rotina</p>}
+          <button type="button" className={routineStyles.routineAction + ' ' + routineStyles.quickStart}
+            onClick={startReady} disabled={startWorkout.isPending}><Play size={14} /> {ready ? 'Iniciar' : 'Criar rotina'}</button>
+          {startWorkout.isError && <small role="alert">Não foi possível iniciar o treino.</small>}
+        </section>}
+        {has('finance') && <Link to="/finance" viewTransition className={styles.balanceCard}>
+          <span className={styles.cap}>Saldo do mês</span>
+          <span className={styles.iconBox}><Wallet size={18} /></span>
+          <strong>{profile?.hide_finances ? 'R$ ••••' : formatBRL(margin)}</strong>
+        </Link>}
+      </div>}
 
-      {has('finance') && (
-        <section className={styles.card}>
-          <div className={`${styles.cardHead} ${styles.financeHead}`}>
-            <span className={styles.iconBox}><Wallet size={18} /></span>
-            <div className={styles.titleBox}>
-              <span className={styles.cap}>Saldo do mês</span>
-              <strong>{profile?.hide_finances ? 'R$ ••••' : formatBRL(margin)}</strong>
-            </div>
-            <span className={styles.badge}>{profile?.hide_finances ? 'Valores ocultos' : onTrack ? 'No orçamento' : 'Acima do orçamento'}</span>
-          </div>
-          <div className={styles.progress}><div style={{ width: `${Math.round(elapsed * 100)}%` }} /></div>
-          <div className={styles.footRow}>
-            <span>Limite seguro: {profile?.hide_finances ? 'R$ ••••' : formatBRL(burn)} / dia</span>
-            <span className={styles.accent}>{Math.round(elapsed * 100)}% do mês decorridos</span>
-          </div>
-        </section>
-      )}
-
-      <section className={styles.quote}>
-        <Lightbulb size={16} />
-        <div>
-          <p>“{QUOTES[dayOfYear() % QUOTES.length]}”</p>
-          <small>Resumo · Dia {dayOfYear()}</small>
-        </div>
-      </section>
+      <MonthlySummary />
     </>
   )
 }

@@ -9,16 +9,18 @@ export default function BottomNav() {
   const tabs = mainNavigation(enabled)
 
   return (
-    <nav className={styles.nav}>
+    <nav className={styles.nav} aria-label="Navegação principal">
       {tabs.map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
           to={to}
+          aria-label={label}
+          title={label}
+          viewTransition
           end={to === '/'}
           className={({ isActive }) => `${styles.link} ${isActive ? styles.active : ''}`}
         >
-          <Icon size={22} />
-          <span>{label}</span>
+          <Icon size={24} aria-hidden="true" />
         </NavLink>
       ))}
     </nav>

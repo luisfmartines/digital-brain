@@ -13,6 +13,8 @@ export interface Task {
   due_at: string | null
   completed_at: string | null
   remind_minutes_before: number | null
+  google_calendar_id?: string | null
+  google_calendar_name?: string | null
   category: TaskCategory | null
   priority: TaskPriority
 }
@@ -21,19 +23,21 @@ export interface TaskInput {
   title: string
   notes: string | null
   due_at: string
+  google_calendar_id?: string | null
+  google_calendar_name?: string | null
   category: TaskCategory
   priority: TaskPriority
   remind_minutes_before: number | null
 }
 
-const COLS = 'id, title, notes, due_at, completed_at, remind_minutes_before, category, priority'
+const COLS = 'id, title, notes, due_at, completed_at, remind_minutes_before, category, priority, google_calendar_id, google_calendar_name'
 
 // Pendentes (qualquer data) + concluídas hoje
-export function useTasks() {
+export function useTasks(enabled = true) {
   const { user } = useAuth()
   return useQuery({
     queryKey: ['tasks', user?.id],
-    enabled: !!user,
+    enabled: !!user && enabled,
     queryFn: async () => {
       const start = new Date()
       start.setHours(0, 0, 0, 0)

@@ -83,6 +83,19 @@ test('Neural imports catalog exercises and saves a routine for an empty account'
     }
     assert.equal(request.headers.get('Authorization'), 'Bearer test-token')
     if (pathname === '/auth/v1/user') return Response.json({ id: userId })
+    if (pathname === '/rest/v1/transactions') {
+      const params = new URL(request.url).searchParams
+      assert.equal(request.method, 'GET')
+      assert.equal(params.get('user_id'), 'eq.' + userId)
+      assert.equal(params.get('type'), 'eq.expense')
+      assert.equal(params.get('deleted_at'), 'is.null')
+      if (params.has('occurred_on')) assert.equal(params.getAll('occurred_on').length, 2)
+      return Response.json([
+        { id: 'manga-1', description: 'Manga', occurred_on: '2026-11-30', amount: 12.9 },
+        { id: 'manga-2', description: 'Mangá', occurred_on: '2026-11-30', amount: 5.1 },
+        { id: 'other', description: 'Ônibus', occurred_on: '2026-11-30', amount: 4.5 },
+      ])
+    }
     if (request.method === 'GET') return Response.json([])
     const table = pathname.split('/').pop()
     const row = await request.json()
@@ -107,6 +120,19 @@ test('Neural imports catalog exercises and saves a routine for an empty account'
     delete globalThis.Deno
   })
   await import('../supabase/functions/neural/index.ts')
+
+  const askFinance = async (text) => (await handler(new Request('https://app.test/neural', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer test-token' },
+    body: JSON.stringify({ messages: [{ role: 'user', text }], tzOffsetMinutes: 180 }),
+  }))).json()
+  const report = await askFinance('no que gastei nessa semana?')
+  assert.match(report.reply, /R\$\s*22,50/)
+  assert.match(report.reply, /Ônibus/)
+  const removal = await askFinance('remova os dois gastos em manga e mangá')
+  assert.deepEqual(removal.removal.map(({ id }) => id), ['manga-1', 'manga-2'])
+  assert.equal((await askFinance('remova três gastos em manga')).removal, undefined)
+  assert.equal(modelCalls, 0)
 
   const response = await handler(new Request('https://app.test/neural', {
     method: 'POST',

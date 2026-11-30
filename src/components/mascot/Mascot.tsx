@@ -1,6 +1,80 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import styles from './Mascot.module.css'
+
+const silhouette = `M109 83
+  C111 72 115 61 116 52
+  C116 42 108 35 103 27
+  C99 21 96 15 97 10
+  C104 14 108 24 117 34
+  C117 23 122 14 124 5
+  C129 16 127 26 123 39
+  C133 35 136 27 141 18
+  C145 25 141 35 134 42
+  C142 43 155 36 161 39
+  C156 45 141 49 131 50
+  C126 63 130 76 139 84
+  C148 92 159 99 169 97
+  C181 94 192 82 198 73
+  C204 65 202 56 205 49
+  C206 46 209 43 211 42
+  C211 51 207 57 210 63
+  C220 59 225 50 232 45
+  C230 55 225 63 215 68
+  C210 71 208 75 206 79
+  C215 77 228 78 236 82
+  C229 86 214 83 203 86
+  C198 90 195 94 192 99
+  C203 97 218 100 227 94
+  C226 101 216 104 206 104
+  C196 104 191 104 187 107
+  C175 118 161 130 159 141
+  C156 155 165 165 174 173
+  C184 174 194 168 200 162
+  C199 170 192 178 181 179
+  C185 185 194 187 204 190
+  C209 192 212 195 215 199
+  C202 196 192 191 186 191
+  C189 201 195 206 201 214
+  C205 220 206 224 204 228
+  C197 219 189 213 185 205
+  C184 215 188 224 186 233
+  C181 231 178 221 178 213
+  C176 199 174 190 167 184
+  C163 190 161 198 160 207
+  C156 203 155 196 158 187
+  C159 183 161 180 160 177
+  C148 168 134 160 123 157
+  C107 153 100 168 94 182
+  C90 191 86 206 82 219
+  C80 225 78 230 74 233
+  C74 221 79 207 81 198
+  C73 205 68 218 63 228
+  C59 234 55 237 52 236
+  C59 226 60 212 70 200
+  C63 205 52 208 43 204
+  C49 200 58 201 65 197
+  C70 194 76 187 79 181
+  C73 185 67 181 66 175
+  C71 178 79 177 84 169
+  C92 154 79 141 77 128
+  C75 118 80 107 75 102
+  C66 94 51 96 41 98
+  C33 101 30 108 26 112
+  C26 104 31 100 35 97
+  C25 99 13 101 6 98
+  C3 96 2 93 2 91
+  C10 95 18 94 29 91
+  C18 87 7 81 3 74
+  C15 79 22 83 32 85
+  C29 78 23 72 18 66
+  C15 63 15 58 14 56
+  C25 62 29 68 35 77
+  C39 83 42 84 47 84
+  C42 77 43 68 45 63
+  C48 69 46 76 53 82
+  C65 84 75 89 87 89
+  C96 90 104 89 109 83Z`
 
 export type MascotMood = 'neutro' | 'feliz' | 'triste' | 'abandonado'
 
@@ -37,6 +111,9 @@ function useIdleLife(active: boolean) {
 }
 
 export default function Mascot({ mood, dragging = false, landing = false, celebrating = false }: Props) {
+  const id = useId()
+  const silhouetteId = id + '-silhouette'
+  const clipId = id + '-clip'
   const svgRef = useRef<SVGSVGElement>(null)
   const firstRun = useRef(true)
   const { blink, look } = useIdleLife(mood !== 'feliz')
@@ -70,72 +147,31 @@ export default function Mascot({ mood, dragging = false, landing = false, celebr
   return (
     <div className={cls} style={{ '--look': look } as CSSProperties}>
       <div className={styles.float}>
-        <svg ref={svgRef} className={styles.svg} viewBox="0 0 240 146" aria-hidden="true" focusable="false">
+        <svg ref={svgRef} className={styles.svg} viewBox="0 0 240 240" aria-hidden="true" focusable="false">
+          <defs><clipPath id={clipId}><use href={'#' + silhouetteId} /></clipPath></defs>
           <g className={styles.body}>
-            <path
-              className={styles.fill}
-              d="M120 21 C106 5 80 5 66 20 C46 16 27 29 26 49 C9 57 7 81 18 94 C13 112 28 129 47 129 C59 145 86 147 102 135 C111 142 131 142 140 135 C157 147 181 144 193 130 C215 131 228 112 222 95 C234 80 231 57 214 48 C212 29 193 16 174 20 C160 5 134 5 120 21 Z"
-            />
-            <g className={styles.folds} fill="none" strokeWidth="7" strokeLinecap="round">
-              <path d="M120 23 C114 36 125 44 120 58 M65 23 C57 35 62 48 76 50 C86 51 91 57 90 66 M29 51 C43 48 52 58 49 70 M20 94 C33 82 53 88 56 102 C58 112 66 119 76 118" />
-              <path d="M175 23 C183 35 178 48 164 50 C154 51 149 57 150 66 M211 51 C197 48 188 58 191 70 M220 94 C207 82 187 88 184 102 C182 112 174 119 164 118 M120 117 Q117 127 121 136" />
+            <path id={silhouetteId} className={styles.soma} d={silhouette} />
+            <g className={styles.cellDetails} aria-hidden="true">
+              <ellipse cx="107" cy="88" rx="2.4" ry="5" transform="rotate(25 107 88)" />
+              <ellipse cx="134" cy="86" rx="2.5" ry="4" transform="rotate(-30 134 86)" />
+              <ellipse cx="93" cy="111" rx="2.2" ry="4.1" transform="rotate(12 93 111)" />
+              <ellipse cx="152" cy="113" rx="2.4" ry="4.6" transform="rotate(28 152 113)" />
+              <ellipse cx="96" cy="145" rx="2.5" ry="5" transform="rotate(-20 96 145)" />
+              <ellipse cx="142" cy="151" rx="2.4" ry="4.6" transform="rotate(-38 142 151)" />
             </g>
-
+            <g fill="none" strokeLinecap="round" clipPath={'url(#' + clipId + ')'}>
+              <path className={styles.signal} pathLength="100" d="M142 118C170 116 187 95 204 79 C211 71 225 65 229 52" />
+              <path className={styles.signal} pathLength="100" d="M105 136C92 157 93 177 78 196 C69 207 63 222 54 233" />
+              <path className={styles.signal} pathLength="100" d="M111 104C119 82 119 62 122 43 C123 31 125 22 125 13" />
+            </g>
+            <path className={styles.nucleus} d="M123 96C137 95 147 104 147 119C147 133 136 144 123 145C109 146 99 137 98 122C97 108 106 98 123 96Z" />
             <g className={styles.look}>
               <g className={`${styles.blinkable} ${blink ? styles.blink : ''}`}>
-                {/* neutro */}
-                <g className={`${styles.set} ${mood === 'neutro' ? styles.on : ''}`} fill="var(--mascot-detail)">
-                  <ellipse cx="95" cy="88" rx="10" ry="15" />
-                  <ellipse cx="145" cy="88" rx="10" ry="15" />
-                </g>
-
-                {/* feliz: olhos em arco */}
-                <g className={`${styles.set} ${mood === 'feliz' ? styles.on : ''}`} fill="var(--mascot-detail)">
-                  <path d="M82 95 A13 13 0 0 1 108 95 Z" />
-                  <path d="M132 95 A13 13 0 0 1 158 95 Z" />
-                </g>
-
-                {/* triste: pálpebra caída + lágrima */}
-                <g className={`${styles.set} ${mood === 'triste' ? styles.on : ''}`}>
-                  <ellipse cx="95" cy="90" rx="10" ry="14" fill="var(--mascot-detail)" />
-                  <ellipse cx="145" cy="90" rx="10" ry="14" fill="var(--mascot-detail)" />
-                  <g className={styles.fill}>
-                    <rect x="79" y="83" width="32" height="5" transform="rotate(-12 95 85)" />
-                    <rect x="129" y="83" width="32" height="5" transform="rotate(12 145 85)" />
-                  </g>
-                  <path
-                    className={styles.tear}
-                    fill="var(--mascot-detail)"
-                    d="M145 106 C143 111 139 115 139 119 A6 6 0 0 0 151 119 C151 115 147 111 145 106 Z"
-                  />
-                </g>
-
-                {/* abandonado: olhos rachados */}
-                <g className={`${styles.set} ${mood === 'abandonado' ? styles.on : ''}`}>
-                  <ellipse cx="95" cy="92" rx="8.5" ry="11.5" fill="var(--mascot-detail)" />
-                  <ellipse cx="145" cy="92" rx="8.5" ry="11.5" fill="var(--mascot-detail)" />
-                  <g className={styles.fillStroke} fill="none" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M96 81 L92 88 L98 91 L94 99" />
-                    <path d="M146 81 L142 88 L148 91 L144 99" />
-                  </g>
-                </g>
-              </g>
-            </g>
-
-            {/* abandonado: arranhões e poeira */}
-            <g className={`${styles.set} ${mood === 'abandonado' ? styles.on : ''}`}>
-              <g stroke="var(--mascot-detail)" strokeWidth="2.6" strokeLinecap="round" fill="none">
-                <path d="M30 34 L46 48" />
-                <path d="M38 28 L56 44" />
-                <path d="M24 42 L38 54" />
-                <path d="M27 47 L52 36" />
-              </g>
-              <g fill="var(--mascot-detail)">
-                <circle className={styles.dust} cx="196" cy="110" r="2.6" />
-                <circle className={styles.dust} cx="205" cy="105" r="2" style={{ animationDelay: '0.4s' }} />
-                <circle className={styles.dust} cx="208" cy="115" r="1.6" style={{ animationDelay: '0.9s' }} />
-                <circle className={styles.dust} cx="199" cy="119" r="1.8" style={{ animationDelay: '1.3s' }} />
-                <circle className={styles.dust} cx="212" cy="108" r="1.4" style={{ animationDelay: '1.7s' }} />
+                {mood === 'feliz' ? <path className={styles.faceLine} d="M105 121q5-7 10 0m14 0q5-7 10 0" /> : <>
+                  <ellipse fill="#ffffff" cx="111" cy="119" rx="3.7" ry={mood === 'neutro' ? 5.8 : 3.6} />
+                  <ellipse fill="#ffffff" cx="133" cy="119" rx="3.7" ry={mood === 'neutro' ? 5.8 : 3.6} />
+                </>}
+                <path className={styles.faceLine} d={mood === 'triste' ? 'M118 133q4-5 9 0' : 'M118 130q4 4 9 0'} />
               </g>
             </g>
           </g>

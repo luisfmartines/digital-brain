@@ -5,8 +5,7 @@ import Mascot from './Mascot'
 import { useMascotMood } from '../../features/assistant/useMascotMood'
 import styles from './MascotFab.module.css'
 
-const W = 96
-const H = 58 // proporção do SVG (240 x 146)
+const SIZE = 82
 const MARGIN = 8
 const NAV_H = 68 // altura da barra inferior: o mascote não passa por cima dela
 const DRAG_THRESHOLD = 6 // px de movimento para contar como arrasto (e não como clique)
@@ -40,8 +39,8 @@ function bounds(v: Viewport) {
   return {
     minX,
     minY,
-    maxX: Math.max(minX, v.w - W - MARGIN),
-    maxY: Math.max(minY, v.h - H - NAV_H - v.bottom - MARGIN),
+    maxX: Math.max(minX, v.w - SIZE - MARGIN),
+    maxY: Math.max(minY, v.h - SIZE - NAV_H - v.bottom - MARGIN),
   }
 }
 
@@ -113,12 +112,14 @@ export default function MascotFab({ hidden = false, lifted = false }: Props) {
   const b = bounds(vp)
   const style: CSSProperties | undefined = ratio
     ? {
+        width: SIZE,
+        height: SIZE,
         left: b.minX + ratio.rx * (b.maxX - b.minX),
         top: b.minY + ratio.ry * (b.maxY - b.minY),
         right: 'auto',
         bottom: 'auto',
       }
-    : undefined
+    : { width: SIZE, height: SIZE }
 
   const openAssistant = () => navigate('/assistant')
 
@@ -193,7 +194,7 @@ export default function MascotFab({ hidden = false, lifted = false }: Props) {
     const bb = bounds(d.vp)
     let x = d.x
     if (SNAP_TO_EDGE) {
-      x = x + W / 2 < d.vp.w / 2 ? bb.minX : bb.maxX
+      x = x + SIZE / 2 < d.vp.w / 2 ? bb.minX : bb.maxX
       el.style.transition = 'left 0.4s cubic-bezier(0.34, 1.56, 0.64, 1)'
       el.style.left = `${x}px`
       snapTimer.current = window.setTimeout(() => {
@@ -235,6 +236,7 @@ export default function MascotFab({ hidden = false, lifted = false }: Props) {
       ref={ref}
       className={cls}
       style={style}
+      data-no-page-swipe
       role="button"
       tabIndex={0}
       aria-label="Assistente de IA"

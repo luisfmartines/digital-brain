@@ -11,7 +11,7 @@ import AvatarCropDialog from './AvatarCropDialog'
 import Dialog from '../../components/ui/Dialog'
 import dialogStyles from '../../components/ui/Dialog.module.css'
 import { useRoutines } from '../../features/workouts/queries'
-import ProfileActivitySections, { OwnProfileFeed, ProfileCounts, ProfilePhotos } from './ProfileActivity'
+import ProfileActivitySections, { OwnProfileFeed, ProfileCounts, ProfilePhotos, ProfileStreak } from './ProfileActivity'
 import { MODULES } from '../../features/onboarding/modules'
 import { levelInfo } from '../../features/profile/level'
 import { useProfile } from '../../features/profile/useProfile'
@@ -103,7 +103,7 @@ export default function ProfilePage() {
           <div className={styles.person}>
             <ProfileAvatar url={profile.avatar_url} name={profile.display_name} size={56} />
             <div>
-              <h2>{profile.display_name || 'Seu perfil'}</h2>
+              <div className={styles.profileName}><h2>{profile.display_name || 'Seu perfil'}</h2><ProfileStreak days={activity.data?.streak} /></div>
               {profile.username && <span className={styles.accent}>@{profile.username}</span>}
             </div>
           </div>
@@ -146,8 +146,8 @@ export default function ProfilePage() {
       {activity.isError && <p className={styles.connectionDetail} role="alert">Não foi possível carregar o resumo de treinos. <button type="button" onClick={() => activity.refetch()}>Tentar novamente</button></p>}
       <ProfileActivitySections own activity={activity.data} routines={routines.data?.map((routine) => ({
         id: routine.id, name: routine.name, focus: routine.focus,
-        exercises: routine.routine_exercises.map(({ exercise, target_sets, rest_seconds }) => ({
-          name: exercise.name, sets: target_sets, rest: rest_seconds, reps: null,
+        exercises: routine.routine_exercises.map(({ id, exercise, target_sets, rest_seconds }) => ({
+          id, exercise, name: exercise.name, sets: target_sets, rest: rest_seconds, reps: null,
         })),
       }))} />
 

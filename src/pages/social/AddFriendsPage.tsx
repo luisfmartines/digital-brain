@@ -120,7 +120,6 @@ export default function AddFriendsPage() {
         </header>
 
         <div>
-          <span className={styles.kicker}><i /> REDE NEURAL ATIVA</span>
           <h1 className={styles.title}>Conectar Synapses</h1>
           <p className={styles.lead}>Conecte-se com amigos para sincronizar rotinas de foco, streaks de hábitos e treinos diários.</p>
         </div>

@@ -6,6 +6,8 @@ import {
   Lightbulb, Moon, MoreVertical, PersonStanding, Sun, Sunrise, Tag,
 } from 'lucide-react'
 import Avatar from '../../components/ui/Avatar'
+import ChoiceField from '../../components/ui/ChoiceField'
+import { useGoogleCalendars, useGoogleConnection } from '../../features/calendar/google'
 import Toggle from '../../components/ui/Toggle'
 import { useProfile } from '../../features/profile/useProfile'
 import { useDeleteTask, useSaveTask, useTask, type Task, type TaskCategory, type TaskPriority } from '../../features/tasks/queries'
@@ -40,6 +42,8 @@ function dateLabel(ds: string) {
 function TaskForm({ task }: { task?: Task }) {
   const navigate = useNavigate()
   const { data: profile } = useProfile()
+  const connection = useGoogleConnection()
+  const calendars = useGoogleCalendars(connection.data === true)
   const save = useSaveTask()
   const remove = useDeleteTask()
   const confirmation = useConfirmation()
@@ -51,6 +55,12 @@ function TaskForm({ task }: { task?: Task }) {
     due ? `${String(due.getHours()).padStart(2, '0')}:${String(due.getMinutes()).padStart(2, '0')}` : '09:30'
   )
   const [category, setCategory] = useState<TaskCategory>(task?.category ?? 'work')
+  const [calendarId, setCalendarId] = useState(task?.google_calendar_id ?? '')
+  const calendarOptions = (calendars.data ?? []).map(({ id, name }) => ({ value: id, label: name }))
+  if (task?.google_calendar_id && !calendarOptions.some(({ value }) => value === task.google_calendar_id)) {
+    calendarOptions.push({ value: task.google_calendar_id, label: task.google_calendar_name ?? 'Calendário anterior' })
+  }
+  const calendarLabel = calendarOptions.find(({ value }) => value === calendarId)?.label
   const [priority, setPriority] = useState<TaskPriority>(task?.priority ?? 'medium')
   const [notes, setNotes] = useState(task?.notes ?? '')
   const [alarm, setAlarm] = useState(task ? task.remind_minutes_before !== null : true)
@@ -67,11 +77,13 @@ function TaskForm({ task }: { task?: Task }) {
           notes: notes.trim() || null,
           due_at: new Date(`${date}T${time}:00`).toISOString(),
           category,
+          google_calendar_id: calendarId || null,
+          google_calendar_name: calendarId ? calendarLabel ?? null : null,
           priority,
           remind_minutes_before: alarm ? 10 : null,
         },
       },
-      { onSuccess: () => navigate('/routine?tab=tasks', { replace: true }), onError: (e) => setError(e.message) }
+      { onSuccess: () => navigate('/routine?tab=tasks', { replace: true, viewTransition: true }), onError: (e) => setError(e.message) }
     )
   }
 
@@ -102,13 +114,6 @@ function TaskForm({ task }: { task?: Task }) {
           <Avatar url={profile?.avatar_url} name={profile?.display_name} size={32} />
         </header>
 
-        <section className={styles.workspace}>
-          <div className={styles.rowBetween}>
-            <span className={styles.kicker}><i /> ÁREA DE TRABALHO ATIVA</span>
-          </div>
-          <p>Registre seu objetivo no segundo cérebro com programação natural e categorias cognitivas.</p>
-        </section>
-
         <label className={styles.field}>
           <span className={styles.label}><CheckCircle2 size={14} /> Nome da tarefa <b>*</b></span>
           <input className={styles.input} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Revisar os documentos do projeto" autoFocus={!task} />
@@ -137,9 +142,11 @@ function TaskForm({ task }: { task?: Task }) {
             <span className={styles.label}><Tag size={14} /> Categoria</span>
             <span className={styles.hint}>1 selecionada</span>
           </div>
+          {calendarOptions.length > 0 && <ChoiceField label="Categoria do Google Agenda" value={calendarId}
+            onChange={setCalendarId} options={[{ value: '', label: 'Categoria local' }, ...calendarOptions]} />}
           <div className={styles.grid2}>
             {CATS.map(({ id, label, icon: Icon }) => (
-              <button key={id} type="button" className={category === id ? styles.catOn : styles.cat} aria-pressed={category === id} onClick={() => setCategory(id)}>
+              <button key={id} type="button" className={!calendarId && category === id ? styles.catOn : styles.cat} aria-pressed={category === id} onClick={() => { setCategory(id); setCalendarId('') }}>
                 <Icon size={15} /> <span>{label}</span>
                 {category === id && <CheckCircle2 size={14} />}
               </button>

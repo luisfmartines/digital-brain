@@ -5,6 +5,9 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowUp, CalendarDays, CheckCircle2, Droplets, Dumbbell, ListChecks, Loader2, Undo2, Wallet, Zap,
 } from 'lucide-react'
+import type { NeuralExpense } from '../../../supabase/functions/_shared/neuralFinanceTypes'
+import { useDeleteTransactions } from '../../features/finance/queries'
+import { formatBRL } from '../../features/onboarding/utils'
 import Mascot from '../../components/mascot/Mascot'
 import { useMascotMood } from '../../features/assistant/useMascotMood'
 import { useProfile } from '../../features/profile/useProfile'
@@ -18,9 +21,11 @@ interface Bubble extends ChatMsg {
   id: number
   actions?: NeuralAction[]
   error?: boolean
+  removal?: NeuralExpense[]
 }
 
 const SUGGESTIONS = [
+  'No que gastei nesta semana?',
   'Gastei R$ 35 no Uber',
   'Reunião amanhã às 15h',
   'Bebi 500 ml de água',
@@ -87,6 +92,33 @@ function ActionCard({ action }: { action: NeuralAction }) {
   )
 }
 
+function ExpenseRemoval({ expenses }: { expenses: NeuralExpense[] }) {
+  const remove = useDeleteTransactions()
+  const [cancelled, setCancelled] = useState(false)
+  if (cancelled) return <p className={styles.removalStatus}>Exclusão cancelada.</p>
+  if (remove.isSuccess) return <p className={styles.removalStatus} role="status">
+    {remove.data === 0 ? 'Os lançamentos já estavam fora do histórico.'
+      : remove.data === 1 ? '1 despesa excluída.' : remove.data + ' despesas excluídas.'}
+  </p>
+
+  return <div className={styles.card}>
+    <ul className={styles.expenses}>
+      {expenses.map((expense) => <li key={expense.id}>
+        <span><strong>{expense.description}</strong><small>{expense.occurred_on.split('-').reverse().join('/')}</small></span>
+        <b>{formatBRL(expense.amount)}</b>
+      </li>)}
+    </ul>
+    {remove.isError && <p role="alert">Não foi possível excluir. Tente novamente.</p>}
+    <div className={styles.cardBtns}>
+      <button type="button" className={styles.cardBtn} disabled={remove.isPending} onClick={() => setCancelled(true)}>Cancelar</button>
+      <button type="button" className={styles.cardBtn + ' ' + styles.deleteBtn} disabled={remove.isPending}
+        onClick={() => remove.mutate(expenses.map(({ id }) => id))}>
+        {remove.isPending ? 'Excluindo…' : expenses.length === 1 ? 'Excluir despesa' : 'Excluir ' + expenses.length + ' despesas'}
+      </button>
+    </div>
+  </div>
+}
+
 export default function AssistantPage() {
   const { state, pathname } = useLocation()
   const navigate = useNavigate()
@@ -116,7 +148,7 @@ export default function AssistantPage() {
       // guarda um resumo do que foi feito para o Neural lembrar do contexto ("e ontem?")
       const summary = [res.reply, ...res.actions.map((a) => `[${a.title}${a.amount ? ' ' + a.amount : ''}]`)].join(' ')
       history.current = [...history.current, { role: 'assistant' as const, text: summary }].slice(-10)
-      setBubbles((b) => [...b, { id: nextId.current++, role: 'assistant', text: res.reply, actions: res.actions }])
+      setBubbles((b) => [...b, { id: nextId.current++, role: 'assistant', text: res.reply, actions: res.actions, removal: res.removal }])
       if (res.actions.length) refreshAppData(qc)
     } catch (e) {
       history.current = history.current.slice(0, -1)
@@ -131,7 +163,7 @@ export default function AssistantPage() {
   }, [prompt, pathname, navigate])
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+    if (bubbles.length) endRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'end' })
   }, [bubbles, busy])
 
   return (
@@ -142,13 +174,7 @@ export default function AssistantPage() {
         </div>
         <div className={styles.heroText}>
           <h1>Neural</h1>
-          <p>Seu assistente de IA</p>
-          <div className={styles.chips}>
-            <span className={styles.chip}><i className={styles.dot} /> Conectado ao app</span>
-            <span className={styles.chip}>Finanças</span>
-            <span className={styles.chip}>Agenda</span>
-            <span className={styles.chip}>Treinos</span>
-          </div>
+          <p>Finanças, agenda e treinos</p>
         </div>
       </header>
 
@@ -157,8 +183,7 @@ export default function AssistantPage() {
           <div className={styles.empty}>
             <h2>Oi{firstName ? `, ${firstName}` : ''}! 👋</h2>
             <p>
-              Me conte o que aconteceu e eu registro por você: gastos, compromissos, tarefas, hábitos,
-              água e até montar um treino.
+              Consulte seus gastos ou registre uma despesa, um compromisso ou um treino.
             </p>
           </div>
         )}
@@ -173,6 +198,7 @@ export default function AssistantPage() {
               <div className={styles.aiName}><Zap size={13} /> Neural</div>
               <div className={`${styles.aiBubble} ${b.error ? styles.aiError : ''}`}>
                 <p>{b.text}</p>
+                {b.removal && <ExpenseRemoval expenses={b.removal} />}
                 {b.actions?.map((a, i) => <ActionCard key={i} action={a} />)}
               </div>
             </div>
@@ -200,7 +226,7 @@ export default function AssistantPage() {
             value={text}
             onChange={(e) => setText(e.target.value)}
             enterKeyHint="enter"
-            placeholder="Registre um gasto, tarefa ou hábito…"
+            placeholder="O que você precisa?"
             maxLength={1000}
             aria-label="Mensagem para o Neural"
           />
@@ -208,7 +234,6 @@ export default function AssistantPage() {
             {busy ? <Loader2 size={20} className={styles.spin} /> : <ArrowUp size={20} />}
           </button>
         </form>
-        <p className={styles.hint}>Enter quebra a linha. Toque em Enviar para mandar.</p>
       </div>
     </div>
   )

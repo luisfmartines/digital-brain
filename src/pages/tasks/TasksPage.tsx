@@ -7,7 +7,7 @@ import { useDeleteTask, useTasks, useToggleTask, type Task } from '../../feature
 import { TASK_CATEGORIES, type TaskCategory } from '../../../supabase/functions/_shared/planningCategories'
 import styles from './Tasks.module.css'
 
-type Filter = 'all' | 'high' | TaskCategory
+type Filter = 'all' | 'high' | TaskCategory | `google:${string}`
 
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'all', label: 'Todas' },
@@ -15,7 +15,11 @@ const FILTERS: { id: Filter; label: string }[] = [
   ...(Object.keys(TASK_CATEGORIES) as TaskCategory[]).map((id) => ({ id, label: TASK_CATEGORIES[id] })),
 ]
 
-const matches = (t: Task, f: Filter) => f === 'all' || (f === 'high' ? t.priority === 'high' : t.category === f)
+function matches(task: Task, filter: Filter) {
+  if (filter === 'all') return true
+  if (filter === 'high') return task.priority === 'high'
+  return task.google_calendar_id ? filter === 'google:' + task.google_calendar_id : task.category === filter
+}
 
 function timeLabel(iso: string | null) {
   if (!iso) return 'Sem horário'
@@ -56,8 +60,8 @@ function TaskCard({ task, done, menuOpen, onMenu, onToggle, onDelete }: CardProp
         <div className={styles.metaRow}>
           <span className={styles.time}><Clock size={11} /> {timeLabel(task.due_at)}</span>
           {!done && task.priority === 'high' && <span className={styles.high}>● Alta prioridade</span>}
-          {task.category && (
-            <span className={task.category === 'fitness' ? styles.chipFit : styles.chip}>{TASK_CATEGORIES[task.category]}</span>
+          {(task.google_calendar_name || task.category) && (
+            <span className={task.category === 'fitness' ? styles.chipFit : styles.chip}>{task.google_calendar_name ?? (task.category ? TASK_CATEGORIES[task.category] : '')}</span>
           )}
           {done && <span className={styles.doneTag}>✓ Concluída</span>}
         </div>
@@ -72,7 +76,7 @@ function TaskCard({ task, done, menuOpen, onMenu, onToggle, onDelete }: CardProp
         <button type="button" className={styles.kebab} onClick={onMenu} aria-label="Opções da tarefa"><MoreVertical size={16} /></button>
         {menuOpen && (
           <div className={styles.menu}>
-            <Link to={`/tasks/${task.id}/edit`}>Editar</Link>
+            <Link to={`/tasks/${task.id}/edit`} viewTransition>Editar</Link>
             <button type="button" onClick={onDelete}>Excluir</button>
           </div>
         )}
@@ -92,9 +96,13 @@ export default function TasksPage() {
   const pending = data?.pending ?? []
   const done = data?.done ?? []
   const all = [...pending, ...done]
+  const googleFilters = new Map<Filter, string>()
+  for (const task of all) if (task.google_calendar_id && task.google_calendar_name) googleFilters.set(`google:${task.google_calendar_id}`, task.google_calendar_name)
+  const categoryFilters = [...FILTERS, ...Array.from(googleFilters, ([id, label]) => ({ id, label }))]
+  const activeFilter = categoryFilters.some(({ id }) => id === filter) ? filter : 'all'
   const pct = all.length ? Math.round((done.length / all.length) * 100) : 0
-  const shownPending = pending.filter((t) => matches(t, filter))
-  const shownDone = done.filter((t) => matches(t, filter))
+  const shownPending = pending.filter((t) => matches(t, activeFilter))
+  const shownDone = done.filter((t) => matches(t, activeFilter))
   const dateLabel = new Date().toLocaleDateString('pt-BR', { month: 'short', day: 'numeric' }).toUpperCase()
   const message = all.length === 0 ? 'Adicione uma tarefa para começar' : pct >= 67 ? 'Alta clareza mental · Impulso constante' : 'Aquecer · Continue o ciclo'
 
@@ -102,7 +110,6 @@ export default function TasksPage() {
     <div className={styles.page}>
       <div className={styles.topRow}>
         <span className={styles.today}><Calendar size={13} /> HOJE, {dateLabel}</span>
-        <span className={styles.countPill}><b>●</b> {pending.length} pendentes · {done.length} concluídas</span>
       </div>
       <div className={styles.titleRow}>
         <h1 className={styles.h1}>Tarefas e checklist</h1>
@@ -125,8 +132,8 @@ export default function TasksPage() {
       </section>
 
       <div className={styles.filters}>
-        {FILTERS.map((f) => (
-          <button key={f.id} type="button" className={filter === f.id ? styles.filterOn : styles.filter} onClick={() => setFilter(f.id)}>
+        {categoryFilters.map((f) => (
+          <button key={f.id} type="button" className={activeFilter === f.id ? styles.filterOn : styles.filter} onClick={() => setFilter(f.id)}>
             {f.label} ({all.filter((t) => matches(t, f.id)).length})
           </button>
         ))}

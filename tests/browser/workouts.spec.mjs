@@ -73,9 +73,6 @@ test('tapping a routine previews its exercises and leaves the workout unstarted'
     json: new URL(route.request().url()).searchParams.has('id') ? routine : [routine],
   }))
   await page.route('**/rest/v1/workouts?*', (route) => {
-    if (route.request().method() === 'HEAD') return route.fulfill({ status: 200, headers: {
-      'Content-Range': '0-0/1', 'Access-Control-Expose-Headers': 'Content-Range',
-    } })
     if (route.request().method() === 'POST') starts += 1
     const url = new URL(route.request().url())
     return route.fulfill({ json: url.searchParams.get('routine_id') === 'eq.routine-test' ? [{
@@ -85,7 +82,7 @@ test('tapping a routine previews its exercises and leaves the workout unstarted'
     }] : [] })
   })
   await page.goto('/workouts')
-  await expect(page.getByRole('region', { name: 'Próximo treino' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Treino de hoje' })).toHaveCount(0)
   const card = page.getByRole('list', { name: 'Rotinas de treino' }).getByRole('listitem')
   await card.getByText(routine.name, { exact: true }).click()
   await expect(page).toHaveURL('/workouts/routines/routine-test')
@@ -250,10 +247,10 @@ test('finished workouts share outside Hebbian and photo removal updates the feed
   await expect.poll(() => page.evaluate(() => window.lastShare?.files?.[0]?.type)).toBe('image/png')
   await preview.getByRole('button', { name: 'Fechar' }).click()
   await page.getByRole('button', { name: 'Continuar' }).click()
-  await expect(page.getByText('200 kg de volume')).toBeVisible()
+  await expect(page.getByText('200 kg', { exact: true })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Foto 1 da publicação' })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Foto 2 da publicação' })).toHaveCount(0)
-  await page.getByRole('button', { name: 'Ver treino completo: Treino registrado' }).click()
+  await page.getByRole('link', { name: 'Ver treino completo: Treino registrado' }).click()
   const photo = page.getByRole('img', { name: 'Foto de Minha remada' })
   await expect(photo).toBeVisible()
   await expect(photo).toHaveJSProperty('naturalWidth', 1)
@@ -270,7 +267,7 @@ test('finished workouts share outside Hebbian and photo removal updates the feed
   await expect(page.getByRole('img', { name: 'Foto 1 do treino' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Continuar' }).click()
   await expect(page.getByRole('img', { name: 'Foto 1 da publicação' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Ver treino completo: Treino registrado' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ver treino completo: Treino registrado' })).toBeVisible()
 })
 
 test('saved exercises show GIFs and broken URLs recover or show an explicit fallback', async ({ page }) => {
@@ -428,6 +425,9 @@ for (const update of [false, true]) {
 
 test('friends and ranking open a profile with copyable routines even without workouts', async ({ page }) => {
   const friend = { id: '22222222-2222-4222-8222-222222222222', username: 'marina', display_name: 'Marina Albuquerque de Vasconcelos e Oliveira', avatar_url: null }
+  await page.route('https://static.exercisedb.dev/media/SpYC0Kp.gif', (route) => route.fulfill({
+    contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64'),
+  }))
   await page.route('**/rest/v1/follows?*', (route) => {
     const outgoing = new URL(route.request().url()).searchParams.has('follower_id')
     return route.fulfill({ json: outgoing ? [{ following_id: friend.id }] : [] })
@@ -443,7 +443,7 @@ test('friends and ranking open a profile with copyable routines even without wor
   await page.route('**/functions/v1/public-profile', (route) => route.fulfill({ json:
     route.request().postDataJSON().action === 'copy' ? { id: 'new-routine' } : {
       ...friend, name: friend.display_name, avatar: null, sharing: true, completion: null,
-      routines: [{ id: routine.id, name: 'Rotina sem treinos', focus: null, exercises: [{ name: exercise.name, sets: 3, reps: 12, rest: 90 }] }],
+      routines: [{ id: routine.id, name: 'Rotina sem treinos', focus: null, exercises: [{ name: exercise.name, sets: 3, reps: 12, rest: 90, externalId: 'SpYC0Kp' }] }],
     },
   }))
 
@@ -458,7 +458,9 @@ test('friends and ranking open a profile with copyable routines even without wor
   const [nameBox, actionBox] = await Promise.all([friendLink.boundingBox(), connected.boundingBox()])
   expect(nameBox.x + nameBox.width).toBeLessThan(actionBox.x)
   await friendLink.click()
-  await page.getByRole('button', { name: /Rotina sem treinos.*1 exercício/ }).click()
+  const preview = page.getByRole('button', { name: /Rotina sem treinos.*1 exercício/ })
+  await expect(preview.locator('img')).toHaveAttribute('src', /SpYC0Kp\.gif/)
+  await preview.click()
   await expect(page.getByRole('dialog', { name: 'Rotina sem treinos' })).toBeVisible()
   await page.getByRole('button', { name: 'Copiar rotina' }).click()
   await expect(page.getByRole('link', { name: 'Abrir rotina copiada' })).toHaveAttribute('href', '/workouts/routines/new-routine/edit')
@@ -607,13 +609,7 @@ test('a saved routine appears on the hub when the exercise photo column is unava
   await expect(routineCard.getByText('1 exercício', { exact: true })).toBeVisible()
   await expect(routineCard.getByRole('button', { name: 'Iniciar Rotina recém-salva' })).toBeEnabled()
   await expect(routineCard).toHaveCSS('background-image', 'none')
-  const featured = page.getByRole('region', { name: 'Treino de hoje' })
-  await expect(featured.getByRole('heading', { name: 'Rotina recém-salva' })).toBeVisible()
-  await expect(featured.getByText('1. Supino salvo')).toBeVisible()
-  await expect(featured).toHaveCSS('background-image', 'none')
-  const [featureBox, routineBox] = await Promise.all([featured.boundingBox(), routineCard.boundingBox()])
-  expect(featureBox.width).toBeGreaterThan(routineBox.width)
-  expect(featureBox.height).toBeGreaterThan(routineBox.height)
+  await expect(page.getByRole('region', { name: 'Treino de hoje' })).toHaveCount(0)
   const options = routineCard.getByRole('button', { name: 'Opções de Rotina recém-salva' })
   await options.click()
   await expect(routineCard.getByRole('link', { name: 'Editar rotina' })).toHaveAttribute('href', '/workouts/routines/routine-new/edit')
@@ -659,7 +655,8 @@ test('an empty workout opens and lets the user change the rest for an exercise',
     await route.fulfill({ status: 204 })
   })
   await page.goto('/workouts')
-  await page.getByRole('button', { name: 'Iniciar treino vazio' }).click()
+  await page.getByRole('button', { name: 'Adicionar treino', exact: true }).click()
+  await page.getByRole('dialog', { name: 'Adicionar treino' }).getByRole('button', { name: /Iniciar treino vazio/ }).click()
   await expect(page).toHaveURL('/workouts/active/quick-test')
   await expect(page.getByRole('heading', { name: 'Treino ativo' })).toBeVisible()
   await expect(page.getByText(/Treino vazio/)).toBeVisible()
@@ -733,7 +730,7 @@ test('starting a saved routine leaves reps blank even when the prior session had
     await route.fulfill({ status: 204 })
   })
   await page.goto('/workouts')
-  await page.getByRole('button', { name: 'Iniciar treino', exact: true }).click()
+  await page.getByRole('button', { name: 'Iniciar ' + routine.name, exact: true }).click()
   await expect(page).toHaveURL('/workouts/active/planned-test')
   await expect(page.getByLabel('Repetições').first()).toHaveValue('')
   await expect(page.getByLabel('Peso em kg').first()).toHaveValue('25')

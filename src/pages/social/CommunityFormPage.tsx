@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { ArrowLeft, ChevronRight, UsersRound } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import AvatarCropDialog from '../profile/AvatarCropDialog'
 import ActivityPicker from '../../components/ui/ActivityPicker'
 import { useAuth } from '../../features/auth/useAuth'
 import { communityCategories, useCommunity, useSaveCommunity, type Community } from '../../features/social/communities'
@@ -16,6 +17,7 @@ function CommunityEditor({ existing }: { existing?: Community }) {
   const [bio, setBio] = useState(existing?.bio ?? '')
   const [categories, setCategories] = useState<ActivityCategory[]>(() => existing ? communityCategories(existing) : ['Musculação'])
   const [choosing, setChoosing] = useState(false)
+  const [cropFile, setCropFile] = useState<File | null>(null)
   const [photo, setPhoto] = useState<File | null>(null)
   const [keepCover, setKeepCover] = useState(true)
   const [picking, setPicking] = useState(false)
@@ -44,7 +46,7 @@ function CommunityEditor({ existing }: { existing?: Community }) {
           <div className={styles.coverEditor}>
             {photo ? <PhotoPreview file={photo} alt="Foto da comunidade" disabled={busy} onRemove={() => setPhoto(null)} />
               : <span className={styles.coverLarge}>{currentCover ? <img src={currentCover} alt="Foto atual da comunidade" /> : <UsersRound size={34} />}</span>}
-            <AddSocialPhoto label={photo || currentCover ? 'Trocar foto' : 'Adicionar foto'} onPicking={setPicking} onAdd={setPhoto} disabled={busy} />
+            <AddSocialPhoto label={photo || currentCover ? 'Trocar foto' : 'Adicionar foto'} onPicking={setPicking} onAdd={setCropFile} disabled={busy} />
             {currentCover && !photo && <button type="button" className={styles.secondary} onClick={() => setKeepCover(false)}>Remover foto</button>}
           </div>
           <label>Nome da comunidade<input value={name} onChange={(event) => setName(event.target.value)} required minLength={2} maxLength={64} /></label>
@@ -59,6 +61,11 @@ function CommunityEditor({ existing }: { existing?: Community }) {
           {save.isPending ? 'Salvando…' : existing ? 'Salvar alterações' : title}
         </button>
       </form>
+      {cropFile && <AvatarCropDialog file={cropFile} community onClose={() => setCropFile(null)}
+        onSave={(blob) => {
+          setPhoto(new File([blob], "comunidade.jpg", { type: blob.type }))
+          setCropFile(null)
+        }} />}
       {choosing && <ActivityPicker title="Categorias da comunidade" selected={categories} onClose={() => setChoosing(false)}
         onConfirm={(values) => { setCategories(values); setChoosing(false) }} />}
     </main>

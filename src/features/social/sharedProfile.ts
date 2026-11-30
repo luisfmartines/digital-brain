@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
+import type { Exercise } from '../workouts/queries'
 import { useAuth } from '../auth/useAuth'
 
 export interface ProfileRoutine {
   id: string; name: string; focus: string | null
-  exercises: { name: string; sets: number; reps: number | null; rest: number }[]
+  exercises: { name: string; sets: number; reps: number | null; rest: number; id?: string; externalId?: string | null; exercise?: Exercise }[]
 }
 
 export interface ProfileActivity {

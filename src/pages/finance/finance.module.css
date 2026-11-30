@@ -139,11 +139,6 @@
 .pos { color: var(--color-secondary); }
 
 /* sheets */
-.overlay { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, 0.6); }
-.sheet { width: 100%; max-width: 480px; max-height: 90dvh; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 18px 16px calc(20px + env(safe-area-inset-bottom)); border: 1px solid var(--color-border); border-bottom: 0; border-radius: 24px 24px 0 0; background: var(--color-surface); }
-.sheetHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.sheetHead strong { overflow: hidden; font-family: var(--font-heading); font-size: 18px; text-overflow: ellipsis; white-space: nowrap; }
-.sheetClose { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border: 0; border-radius: 50%; background: var(--color-surface-2); color: var(--color-text); cursor: pointer; }
 .sheetNote { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text); font-size: 12px; line-height: 1.4; }
 .sheetNote svg { flex-shrink: 0; margin-top: 1px; }
 .sheetMoney { height: 56px; }
@@ -176,3 +171,7 @@
 .recurringList { display: grid; gap: 8px; padding: 0; margin: 0; list-style: none; }
 .recurringList li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; overflow-wrap: anywhere; }
 .recurringList small { display: block; color: var(--color-text-muted); font-size: .72rem; margin-top: 3px; }
+
+dialog.financeDialog { inset: auto 0 0; width: min(100%, 480px); margin: 0 auto; border-radius: 24px 24px 0 0; max-height: 90dvh; }
+.financeDialog > div { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.sheetForm { display: grid; gap: 12px; }

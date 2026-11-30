@@ -12,7 +12,7 @@ import { normalizeRest, REST_OPTIONS } from '../../features/workouts/setTypes'
 import styles from './workouts.module.css'
 import { parseSetCount } from '../../features/workouts/routineInput'
 
-interface Row { key: string; exercise: Exercise; target_sets: string; rest_seconds: number }
+interface Row { key: string; exercise: Exercise; target_sets: string; target_reps?: number | null; rest_seconds: number }
 
 function RoutineForm({ routine }: { routine?: Routine }) {
   const navigate = useNavigate()
@@ -20,9 +20,10 @@ function RoutineForm({ routine }: { routine?: Routine }) {
   const save = useSaveRoutine()
   const [name, setName] = useState(routine?.name ?? '')
   const [focus, setFocus] = useState(routine?.focus ?? '')
-  const [tags, setTags] = useState((routine?.tags ?? []).join(', '))
+  const libraryTags = routine?.tags.filter((tag) => tag.startsWith('library:')) ?? []
+  const [tags, setTags] = useState((routine?.tags ?? []).filter((tag) => !tag.startsWith('library:')).join(', '))
   const [rows, setRows] = useState<Row[]>(
-    routine?.routine_exercises.map((r) => ({ key: r.id, exercise: r.exercise, target_sets: String(r.target_sets), rest_seconds: normalizeRest(r.rest_seconds) })) ?? []
+    routine?.routine_exercises.map((r) => ({ key: r.id, exercise: r.exercise, target_sets: String(r.target_sets), target_reps: r.target_reps, rest_seconds: normalizeRest(r.rest_seconds) })) ?? []
   )
   const [picker, setPicker] = useState(false)
   const [editing, setEditing] = useState<Exercise | null>(null)
@@ -49,10 +50,10 @@ function RoutineForm({ routine }: { routine?: Routine }) {
     save.mutate(
       {
         id: routine?.id,
-        input: { name: name.trim(), focus: focus.trim() || null, tags: tags.split(',').map((t) => t.trim()).filter(Boolean) },
-        rows: rows.map((r) => ({ exercise_id: r.exercise.id, target_sets: parseSetCount(r.target_sets)!, rest_seconds: r.rest_seconds })),
+        input: { name: name.trim(), focus: focus.trim() || null, tags: [...libraryTags, ...tags.split(',').map((tag) => tag.trim()).filter((tag) => tag && !tag.startsWith('library:'))] },
+        rows: rows.map((r) => ({ exercise_id: r.exercise.id, target_sets: parseSetCount(r.target_sets)!, target_reps: r.target_reps, rest_seconds: r.rest_seconds })),
       },
-      { onSuccess: () => navigate('/workouts', { replace: true }), onError: (e) => setError(e.message) }
+      { onSuccess: () => navigate('/workouts', { replace: true, viewTransition: true }), onError: (e) => setError(e.message) }
     )
   }
 

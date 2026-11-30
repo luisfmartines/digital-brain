@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Activity, ArrowUpRight, CalendarCheck, Copy, Dumbbell, Images } from 'lucide-react'
+import { Activity, ArrowUpRight, CalendarCheck, Copy, Dumbbell, Flame, Images } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import Dialog from '../../components/ui/Dialog'
+import RoutineThumbnailStack from '../workouts/RoutineThumbnailStack'
 import { useCopySharedRoutine, type ProfileActivity, type ProfileRoutine } from '../../features/social/sharedProfile'
 import { translateName } from '../../features/exercisedb/translate'
 import { restLabel } from '../../features/workouts/setTypes'
@@ -46,10 +47,15 @@ export function ProfilePhotos({ id, own = false }: { id?: string; own?: boolean 
   )
 }
 
+export function ProfileStreak({ days }: { days?: number | null }) {
+  if (days == null) return null
+  const label = days === 1 ? '1 dia de sequência' : days + ' dias de sequência'
+  return <span className={styles.streak} role="img" aria-label={label} title={label}><Flame size={16} aria-hidden="true" /> {days} d</span>
+}
+
 export function ProfileCounts({ activity, profilePath }: { activity?: ProfileActivity; profilePath: string }) {
   if (!activity) return null
   const counts = [
-    { label: 'Streak somado', value: activity?.streak, to: undefined },
     { label: 'Treinos', value: activity.workoutCount },
     { label: 'Seguidores', value: activity.followers, to: profilePath + '/followers' },
     { label: 'Seguindo', value: activity.following, to: profilePath + '/following' },
@@ -114,7 +120,7 @@ export default function ProfileActivitySections({ routines, activity, own = fals
             <li key={routine.id}>
               <button type="button" className={styles.profileRoutineCard} aria-haspopup="dialog"
                 onClick={() => open({ type: 'routine', item: routine })}>
-                <Dumbbell size={19} aria-hidden="true" />
+                <RoutineThumbnailStack exercises={routine.exercises.map(({ id, exercise, externalId, name }, index) => ({ id: id ?? String(index), exercise, externalId, name }))} />
                 <strong>{routine.name}</strong>
                 {routine.focus && <span>{routine.focus}</span>}
                 <small>{routine.exercises.length} {routine.exercises.length === 1 ? 'exercício' : 'exercícios'}</small>

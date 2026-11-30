@@ -76,7 +76,7 @@ function EventForm({ event, googleEvent, date, returnTo }: { event?: CalendarEve
       }
       const next = new URL(returnTo, 'https://digital-brain.invalid')
       next.searchParams.set('date', day)
-      navigate(next.pathname + next.search, { replace: true })
+      navigate(next.pathname + next.search, { replace: true, viewTransition: true })
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Não foi possível salvar o evento. Tente novamente.')
     }
@@ -96,7 +96,7 @@ function EventForm({ event, googleEvent, date, returnTo }: { event?: CalendarEve
   return (
     <form className={styles.form} onSubmit={save}>
       {connected && (
-        <section className={styles.panel}>
+        <section className={styles.calendarChoice}>
           {writable.length > 0 ? (
             <ChoiceField label="Calendário do Google" name="calendarId" value={selectedCalendar ?? ''}
               onChange={setCalendarId} options={writable.map(({ id, name }) => ({ value: id, label: name }))} />
@@ -106,12 +106,12 @@ function EventForm({ event, googleEvent, date, returnTo }: { event?: CalendarEve
       )}
       {googleEvent && <p className={styles.muted}>{googleEvent.recurring ? 'Google Agenda · Esta ocorrência' : 'Google Agenda'}</p>}
       {readOnly && <p role="status" className={styles.muted}>O Google Agenda restringe a edição deste evento.</p>}
-      <div className={styles.categories} role="group" aria-label="Categoria">
+      {connection.data === false && !googleEvent && <div className={styles.categories} role="group" aria-label="Categoria">
         {Object.entries(EVENT_CATEGORIES).map(([id, label]) => (
           <button key={id} type="button" className={styles.soft} aria-pressed={category === id}
             disabled={readOnly} onClick={() => setCategory(id as EventInput['category'])}>{label}</button>
         ))}
-      </div>
+      </div>}
       {connection.isError && !event && <p role="alert">Não foi possível verificar a conexão. <button type="button" onClick={() => void connection.refetch()}>Tentar novamente</button></p>}
       <section className={styles.panel}>
         <label>Título do evento<input name="title" readOnly={readOnly} defaultValue={event?.title} required maxLength={120} /></label>
@@ -174,7 +174,7 @@ export default function CalendarEventPage({ google = false }: { google?: boolean
   return (
     <main className={styles.standalone}>
       <div className={styles.formHeading}>
-        <Link to={returnTo} aria-label="Voltar ao calendário" className={styles.soft}><ArrowLeft size={20} /></Link>
+        <Link to={returnTo} viewTransition aria-label="Voltar ao calendário" className={styles.soft}><ArrowLeft size={20} /></Link>
         <h1>{id || google ? 'Editar evento' : 'Novo evento'}</h1>
       </div>
       {google ? (

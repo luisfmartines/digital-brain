@@ -1,17 +1,19 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import Dialog from '../../components/ui/Dialog'
 import dialogStyles from '../../components/ui/Dialog.module.css'
+import { decodePhoto } from '../../features/workouts/utils'
 import styles from './Profile.module.css'
 
+type Photo = Awaited<ReturnType<typeof decodePhoto>>
 type Crop = { zoom: number; x: number; y: number }
 const clamp = (value: number) => Math.max(-1, Math.min(1, value))
 const SIZE = 512
 
-function cropSide(image: ImageBitmap, zoom: number) {
+function cropSide(image: Photo, zoom: number) {
   return Math.min(image.width, image.height) / zoom
 }
 
-function draw(canvas: HTMLCanvasElement, image: ImageBitmap, crop: Crop) {
+function draw(canvas: HTMLCanvasElement, image: Photo, crop: Crop) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return false
   const side = cropSide(image, crop.zoom)
@@ -19,16 +21,16 @@ function draw(canvas: HTMLCanvasElement, image: ImageBitmap, crop: Crop) {
   const y = (image.height - side) * (crop.y + 1) / 2
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, SIZE, SIZE)
-  ctx.drawImage(image, x, y, side, side, 0, 0, SIZE, SIZE)
+  ctx.drawImage(image.source, x, y, side, side, 0, 0, SIZE, SIZE)
   return true
 }
 
-export default function AvatarCropDialog({ file, onClose, onSave, uploading, uploadError }: {
-  file: File; onClose: () => void; onSave: (blob: Blob) => void; uploading: boolean; uploadError?: string
+export default function AvatarCropDialog({ file, onClose, onSave, uploading = false, uploadError, community = false }: {
+  file: File; onClose: () => void; onSave: (blob: Blob) => void; uploading?: boolean; uploadError?: string; community?: boolean
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ id: number; clientX: number; clientY: number; crop: Crop } | null>(null)
-  const [image, setImage] = useState<ImageBitmap | null>(null)
+  const [image, setImage] = useState<Photo | null>(null)
   const [crop, setCrop] = useState<Crop>({ zoom: 1, x: 0, y: 0 })
   const [error, setError] = useState('')
   const [preparing, setPreparing] = useState(false)
@@ -36,15 +38,15 @@ export default function AvatarCropDialog({ file, onClose, onSave, uploading, upl
 
   useEffect(() => {
     let disposed = false
-    let bitmap: ImageBitmap | undefined
-    void createImageBitmap(file).then((value) => {
-      if (disposed) value.close()
+    let decoded: Photo | undefined
+    void decodePhoto(file).then((value) => {
+      if (disposed) value.release()
       else {
-        bitmap = value
+        decoded = value
         setImage(value)
       }
     }, () => { if (!disposed) setError('Não foi possível abrir essa foto. Escolha outro arquivo.') })
-    return () => { disposed = true; bitmap?.close() }
+    return () => { disposed = true; decoded?.release() }
   }, [file])
 
   useEffect(() => {
@@ -90,11 +92,11 @@ export default function AvatarCropDialog({ file, onClose, onSave, uploading, upl
   }
 
   return (
-    <Dialog title="Ajustar foto do perfil" busy={busy} onClose={onClose}>
+    <Dialog title={community ? "Ajustar foto da comunidade" : "Ajustar foto do perfil"} busy={busy} onClose={onClose}>
       <p className={dialogStyles.description}>Arraste a foto para enquadrar e use o zoom para aproximar. Você também pode movê-la com as setas do teclado.</p>
       {image && (
-        <canvas ref={canvas} width={SIZE} height={SIZE} className={styles.avatarCrop} tabIndex={0}
-          aria-label="Enquadramento da foto do perfil" onPointerDown={startDrag} onPointerMove={moveDrag}
+        <canvas ref={canvas} width={SIZE} height={SIZE} className={styles.avatarCrop} data-community={community || undefined} tabIndex={0}
+          aria-label={community ? "Enquadramento da foto da comunidade" : "Enquadramento da foto do perfil"} onPointerDown={startDrag} onPointerMove={moveDrag}
           onLostPointerCapture={() => { drag.current = null }}
           onKeyDown={(event) => {
             const movement: Record<string, [number, number]> = {
@@ -115,7 +117,7 @@ export default function AvatarCropDialog({ file, onClose, onSave, uploading, upl
       <div className={dialogStyles.actions}>
         <button type="button" className={dialogStyles.button} onClick={onClose} disabled={busy}>Cancelar</button>
         <button type="button" className={dialogStyles.button + ' ' + dialogStyles.primary}
-          disabled={!image || busy} onClick={save}>{busy ? 'Salvando…' : 'Salvar foto'}</button>
+          disabled={!image || busy} onClick={save}>{busy ? 'Salvando…' : community ? 'Usar esta foto' : 'Salvar foto'}</button>
       </div>
     </Dialog>
   )

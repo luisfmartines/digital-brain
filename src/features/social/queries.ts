@@ -104,13 +104,26 @@ export function useProfileConnections(direction: ConnectionList, profileId?: str
 
 /* ---------- Feed ---------- */
 
+export interface SharedRoutine {
+  name: string
+  exercises: { name: string; sets: number; rest: number; externalId?: string | null }[]
+}
+
+export interface FeedExercise {
+  name: string
+  sets: number
+  exercise?: Exercise
+  externalId?: string | null
+}
+
 interface RawPost {
   id: string; user_id: string; caption: string | null; photo_url: string | null; created_at: string
   photo_urls?: string[]
+  shared_routine?: unknown
   workout: {
     id: string; name: string; started_at: string; ended_at: string | null; paused_seconds: number
     activity_category: ActivityCategory | null; distance_km: number | null
-    workout_sets: (SetLike & { exercise: { name: string } | null })[]
+    workout_sets: (SetLike & { exercise_id?: string; exercise_order?: number; exercise: Exercise | null })[]
   } | null
 }
 
@@ -123,22 +136,36 @@ export interface FeedPost {
   id: string; created_at: string; photo_url: string | null; caption: string | null; author?: Profile
   photo_urls?: string[]
   workout: {
-    id: string; name: string; volume: number; minutes: number; top: { name: string; weight: number } | null
+    id: string; name: string; volume: number; minutes: number; xp?: number; top: { name: string; weight: number } | null
     category: ActivityCategory | null; distance: number | null
   } | null
+  sharedRoutine?: SharedRoutine | null
+  exercises?: FeedExercise[]
   likes: number; liked: boolean; comments: FeedComment[]
 }
 
-type FeedScope = 'friends' | 'explore'
+type FeedScope = 'friends' | 'explore' | 'training'
+
+function readSharedRoutine(value: unknown): SharedRoutine | null {
+  if (!value || typeof value !== 'object' || !('name' in value) || typeof value.name !== 'string'
+    || !('exercises' in value) || !Array.isArray(value.exercises)) return null
+  const exercises = value.exercises.slice(0, 100).flatMap((entry) => {
+    if (!entry || typeof entry.name !== 'string' || !Number.isInteger(entry.sets) || entry.sets < 1) return []
+    const externalId = typeof entry.externalId === 'string' && /^[a-zA-Z0-9_-]{1,32}$/.test(entry.externalId) ? entry.externalId : null
+    return [{ name: entry.name, sets: entry.sets, rest: Number(entry.rest) || 0, externalId }]
+  })
+  return { name: value.name, exercises }
+}
 
 async function loadFeedPosts(viewer: string, { authorId, postId, scope }: { authorId?: string; postId?: string; scope?: FeedScope }) {
   const query = supabase
     .from('posts')
-    .select('id, user_id, caption, photo_url, photo_urls, created_at, workout:workouts(id, name, started_at, ended_at, paused_seconds, activity_category, distance_km, workout_sets(weight_kg, reps, completed, is_warmup, exercise:exercises(name)))')
+    .select('id, user_id, caption, photo_url, photo_urls, created_at, shared_routine, workout:workouts(id, name, started_at, ended_at, paused_seconds, activity_category, distance_km, workout_sets(exercise_id, exercise_order, weight_kg, reps, completed, is_warmup, exercise:exercises(*)))')
     .is('deleted_at', null)
   if (authorId) query.eq('user_id', authorId)
   if (postId) query.eq('id', postId)
   if (scope === 'explore') query.eq('discoverable', true)
+  if (scope === 'training') query.eq('is_training_post', true)
   if (scope === 'friends') query.eq('in_friends_feed', true)
   const { data, error } = await query.order('created_at', { ascending: false }).limit(postId ? 1 : 20)
   if (error) throw error
@@ -151,10 +178,12 @@ async function loadFeedPosts(viewer: string, { authorId, postId, scope }: { auth
     .select(postId ? commentColumns + ', parent_id, like_summary:post_comment_likes(count), my_like:post_comment_likes(user_id)' : commentColumns)
     .in('post_id', ids).order('created_at').order('id')
   if (postId) commentsQuery.eq('my_like.user_id', viewer)
-  const [likes, comments, collaborators] = await Promise.all([
+  const workoutPostIds = posts.filter((post) => post.workout?.ended_at).map((post) => post.id)
+  const [likes, comments, collaborators, xp] = await Promise.all([
     supabase.from('post_likes').select('post_id, user_id').in('post_id', ids),
     commentsQuery,
     supabase.rpc('post_collaborators', { post_ids: ids }),
+    workoutPostIds.length ? supabase.rpc('feed_workout_xp', { post_ids: workoutPostIds }) : null,
   ])
   if (postId && comments.error) throw comments.error
   const likeRows = (likes.data ?? []) as { post_id: string; user_id: string }[]
@@ -162,6 +191,7 @@ async function loadFeedPosts(viewer: string, { authorId, postId, scope }: { auth
     post_id: string; like_summary?: { count: number }[]; my_like?: { user_id: string }[]
   })[]
 
+  const xpByPost = new Map(((xp?.data ?? []) as { post_id: string; amount: number }[]).map(({ post_id, amount }) => [post_id, amount]))
   const collaborationRows = (collaborators.data ?? []) as { post_id: string; user_id: string }[]
   const people = await profilesByIds([...new Set([
     ...posts.map((p) => p.user_id), ...commentRows.map((c) => c.user_id), ...collaborationRows.map((c) => c.user_id),
@@ -174,19 +204,29 @@ async function loadFeedPosts(viewer: string, { authorId, postId, scope }: { auth
     if (w) for (const s of w.workout_sets) {
       if (s.completed && !s.is_warmup && (s.weight_kg ?? 0) > (top?.weight ?? 0)) top = { name: s.exercise?.name ?? 'Exercício', weight: s.weight_kg ?? 0 }
     }
+    const exercises = new Map<string, FeedExercise>()
+    for (const set of [...(w?.workout_sets ?? [])].sort((a, b) => (a.exercise_order ?? 0) - (b.exercise_order ?? 0))) {
+      if (!set.completed || set.is_warmup || !set.exercise) continue
+      const key = set.exercise_id ?? set.exercise.id ?? set.exercise.name
+      const entry = exercises.get(key)
+      if (entry) entry.sets += 1
+      else exercises.set(key, { name: set.exercise.name, sets: 1, exercise: set.exercise.id ? set.exercise : undefined })
+    }
     return {
       id: p.id,
       created_at: p.created_at,
       photo_url: p.photo_url,
       photo_urls: p.photo_urls,
       caption: p.caption,
+      sharedRoutine: readSharedRoutine(p.shared_routine),
+      exercises: [...exercises.values()],
       author: people.get(p.user_id),
       collaborators: collaborationRows.filter((row) => row.post_id === p.id).flatMap((row) => people.get(row.user_id) ?? []),
       workout: w
         ? {
-            id: w.id, name: w.name, volume: volumeOf(w.workout_sets), top,
+            id: w.id, name: w.name, volume: volumeOf(w.workout_sets), xp: xpByPost.get(p.id), top,
             minutes: w.activity_category && seconds === 0 ? 0 : Math.max(1, Math.round(seconds / 60)),
-            category: w.activity_category ?? null, distance: w.distance_km ?? null,
+            category: w.activity_category ?? 'Musculação', distance: w.distance_km ?? null,
           }
         : null,
       likes: likeRows.filter((l) => l.post_id === p.id).length,

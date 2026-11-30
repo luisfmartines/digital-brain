@@ -52,3 +52,17 @@ button {
   outline: 2px solid var(--color-secondary);
   outline-offset: 2px;
 }
+
+::view-transition-group(root) { animation-duration: 160ms; }
+::view-transition-group(app-page) { animation-duration: 210ms; }
+::view-transition-old(app-page) { animation: page-out 95ms ease-out both; mix-blend-mode: normal; }
+::view-transition-new(app-page) { animation: page-in 165ms cubic-bezier(.22, .8, .26, 1) 40ms both; mix-blend-mode: normal; }
+:root[data-swipe-transition]::view-transition-old(app-page) { --page-out-x: -24px; }
+:root[data-swipe-transition]::view-transition-new(app-page) { --page-in-x: 28px; }
+
+@keyframes page-out { to { opacity: 0; translate: var(--page-out-x, 0px) 0; } }
+@keyframes page-in { from { opacity: 0; translate: var(--page-in-x, 0px) 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 1ms; animation-delay: 0ms; }
+}

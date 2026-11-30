@@ -65,16 +65,17 @@ export function useCommunity(id?: string) {
     queryKey: [...key, 'detail', user?.id, id],
     enabled: !!user && !!id,
     queryFn: async ({ signal }) => {
-      const [record, membership, totals] = await Promise.all([
+      const [record, membership, totals, block] = await Promise.all([
         supabase.from('communities').select(COLUMNS).eq('id', id!).abortSignal(signal).maybeSingle(),
         supabase.from('community_members').select('user_id').eq('community_id', id!).eq('user_id', user!.id).abortSignal(signal).maybeSingle(),
         supabase.from('community_members').select('user_id', { count: 'exact', head: true }).eq('community_id', id!).abortSignal(signal),
+        supabase.from('community_blocks').select('user_id').eq('community_id', id!).eq('user_id', user!.id).abortSignal(signal).maybeSingle(),
       ])
-      if (record.error || membership.error || totals.error) throw record.error ?? membership.error ?? totals.error
+      if (record.error || membership.error || totals.error || block.error) throw record.error ?? membership.error ?? totals.error ?? block.error
       if (!record.data) return null
       const { data: host } = await supabase.from('profiles').select(people).eq('id', record.data.owner_id).abortSignal(signal).maybeSingle()
       const community = { ...record.data, member_total: 1 + (totals.count ?? 0) } as Community
-      return { ...community, host: host as Profile | null, joined: community.owner_id === user!.id || !!membership.data }
+      return { ...community, host: host as Profile | null, blocked: !!block.data?.user_id, joined: community.owner_id === user!.id || !!membership.data }
     },
   })
 }
@@ -103,6 +104,10 @@ export function useCommunityMembership(id?: string) {
       const { error } = join
         ? await supabase.from('community_members').upsert({ community_id: id, user_id: user.id }, { ignoreDuplicates: true })
         : await supabase.from('community_members').delete().eq('community_id', id).eq('user_id', user.id)
+      if (error?.message === 'Community member blocked') {
+        await cache.invalidateQueries({ queryKey: key })
+        throw new Error('Sua participação nesta comunidade está bloqueada.')
+      }
       if (error) throw new Error('Não foi possível atualizar sua participação. Tente novamente.')
     },
     onSuccess: () => cache.invalidateQueries({ queryKey: key }),
@@ -158,5 +163,32 @@ export function useDeleteCommunity() {
       }
     },
     onSuccess: () => { void cache.invalidateQueries({ queryKey: key }) },
+  })
+}
+
+export function useCommunityBlocks(id?: string) {
+  return useQuery({
+    queryKey: [...key, 'blocks', id],
+    enabled: !!id,
+    queryFn: async ({ signal }) => {
+      const { data, error } = await supabase.from('community_blocks')
+        .select('person:profiles!community_blocks_user_id_fkey(' + people + ')').eq('community_id', id!).abortSignal(signal)
+      if (error) throw error
+      return (data as unknown as { person: Profile | null }[]).flatMap(({ person }) => person ? [person] : [])
+    },
+  })
+}
+
+export function useModerateCommunityMember(id?: string) {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ person, action }: { person: string; action: 'remove' | 'block' | 'unblock' }) => {
+      if (!id) throw new Error('Comunidade indisponível.')
+      const { error } = await supabase.rpc('moderate_community_member', {
+        target_community: id, target_member: person, moderation: action,
+      })
+      if (error) throw new Error('Não foi possível atualizar este membro. Tente novamente.')
+    },
+    onSuccess: () => cache.invalidateQueries({ queryKey: key }),
   })
 }

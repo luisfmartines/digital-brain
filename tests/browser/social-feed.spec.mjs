@@ -60,6 +60,7 @@ test.beforeEach(async ({ page }) => {
     }
     if (name === 'respond_workout_invite') { invited = true; body = 'dupla' }
     if (name === 'send_workout_invite') return route.fulfill({ status: 204 })
+    if (name === 'feed_workout_xp') body = req.postDataJSON().post_ids.map((post_id) => ({ post_id, amount: 72 }))
     if (name === 'post_collaborators') body = posts.flatMap((post) => teammates.map((person) => ({ post_id: post.id, user_id: person.id })))
     if (name === 'monthly_activity_summary') body = { workouts: 2, seconds: 4800, habits: 4, tasks: 3, volume: 1234, reps: 67 }
     if (name === 'posts') body = posts.filter((post) => url.searchParams.get('discoverable') !== 'eq.true' || post.discoverable)
@@ -196,23 +197,28 @@ test('publishes a workout with its modality in the header from the fixed feed ac
   await attachPhoto(page, workout)
   await expect(workout.getByText('3/3 fotos')).toBeVisible()
   await expect(workout.getByRole('button', { name: 'Adicionar foto' })).toHaveCount(0)
-  await workout.getByRole('combobox', { name: 'Quem pode ver?' }).selectOption('everyone')
+  await workout.getByRole('button', { name: /Quem pode ver/ }).click()
+  await page.getByRole('dialog', { name: 'Quem pode ver?' }).getByRole('button', { name: 'Postar para todos' }).click()
   const publishing = page.waitForRequest((request) => request.url().includes('/rpc/publish_post_with_audience'))
   await workout.getByRole('button', { name: 'Publicar treino' }).click()
   expect((await publishing).postDataJSON()).toMatchObject({ activity_category: 'Ciclismo', activity_minutes: null, activity_distance: null, post_audience: 'everyone' })
   const activity = page.getByRole('listitem').filter({ hasText: 'Pedal da manhã' })
   await expect(activity).toContainText('Ciclismo')
+  await expect(activity).toHaveCSS('border-radius', '20px')
+  await expect(activity.getByText('+72 XP')).toHaveCSS('color', 'rgb(203, 252, 85)')
+  await expect(activity.getByRole('heading', { name: 'Ciclismo' })).not.toHaveCSS('color', 'rgb(236, 236, 241)')
+  await expect(page.getByRole('button', { name: 'Adicionar treino' })).toHaveCSS('background-color', 'rgb(203, 252, 85)')
   await expect(activity.getByRole('img', { name: 'Foto 1 da publicação' })).toBeVisible()
   await activity.getByRole('button', { name: 'Alex e mais 3 pessoas' }).click()
   const participants = page.getByRole('dialog', { name: 'Participantes do treino' })
   await expect(participants.getByRole('link')).toHaveCount(4)
   await expect(participants.getByRole('link', { name: /Marina/ })).toBeVisible()
   await participants.getByRole('button', { name: 'Fechar' }).click()
-  expect(await activity.getByText('Ciclismo', { exact: true }).evaluate((el) => el.getBoundingClientRect().top))
+  expect(await activity.getByRole('heading', { name: 'Ciclismo', exact: true }).evaluate((el) => el.getBoundingClientRect().top))
     .toBeLessThan(await activity.getByText('Pedal da manhã').evaluate((el) => el.getBoundingClientRect().top))
   await nav.getByRole('link', { name: 'Explorar' }).click()
   await expect(page.getByText('Pedal da manhã')).toBeVisible()
-  await activity.getByRole('button', { name: 'Ver treino completo: Ciclismo' }).click()
+  await activity.getByRole('link', { name: 'Ver treino completo: Ciclismo' }).click()
   await expect(page).toHaveURL(/\/workouts\/view\//)
   await page.getByRole('button', { name: 'Remover treino', exact: true }).click()
   const removal = page.getByRole('dialog', { name: 'Remover este treino?' })
@@ -225,6 +231,7 @@ test('publishes a workout with its modality in the header from the fixed feed ac
 
 test('lists user-created challenges, supports joining and leaving, and creates one with a fixed action', async ({ page }) => {
   await page.getByRole('navigation', { name: 'Seções do feed' }).getByRole('link', { name: 'Desafios' }).click()
+  await expect(page.getByRole('navigation', { name: 'Seções do feed' }).getByRole('link', { name: 'Desafios' })).toHaveCSS('color', 'rgb(255, 255, 255)')
   const challenge = page.getByRole('listitem').filter({ hasText: 'Treine durante 7 dias' })
   await challenge.getByRole('button', { name: 'Entrar no desafio' }).click()
   await expect(challenge.getByRole('progressbar')).toHaveAttribute('value', '1')
@@ -321,13 +328,14 @@ test('shows the previous monthly summary on days one through three in São Paulo
 test('opens the side menu and creates, joins, and leaves communities', async ({ page }) => {
   await page.getByRole('button', { name: 'Abrir menu lateral' }).click()
   const menu = page.getByRole('dialog', { name: 'Menu' })
-  await expect(menu.getByRole('link', { name: 'Neural' })).toHaveCount(0)
+  await expect(menu.getByRole('link', { name: 'Neural' })).toHaveAttribute('href', '/assistant')
   await menu.getByRole('link', { name: 'Comunidades' }).click()
   await expect(menu).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Seções do feed' }).getByRole('link', { name: 'Comunidades' })).toHaveCSS('color', 'rgb(255, 255, 255)')
   await page.getByRole('button', { name: 'Filtrar por modalidade' }).click()
-  const categories = page.getByRole('dialog', { name: 'Categorias de comunidade' })
-  await categories.getByRole('searchbox').fill('corrida')
-  await categories.getByRole('button', { name: 'Corrida', exact: true }).click()
+  const directoryFilter = page.getByRole('dialog', { name: 'Categorias de comunidade' })
+  await directoryFilter.getByRole('searchbox').fill('corrida')
+  await directoryFilter.getByRole('button', { name: 'Corrida', exact: true }).click()
   await page.getByRole('link', { name: /Corrida de bairro/ }).click()
   await expect(page.getByText('Treinos no parque aos sábados.')).toBeVisible()
   await expect(page.getByRole('link', { name: /Marina/ })).toHaveAttribute('href', '/profiles/' + hostId)
@@ -347,10 +355,23 @@ test('opens the side menu and creates, joins, and leaves communities', async ({ 
   await page.getByRole('button', { name: 'Categorias da comunidade' }).click()
   await page.getByRole('searchbox', { name: 'Buscar modalidade' }).fill('Jiu')
   await page.getByRole('button', { name: 'Jiu-jitsu' }).click()
+  await page.getByRole('searchbox', { name: 'Buscar modalidade' }).fill('')
+  await page.getByRole('button', { name: 'Musculação', exact: true }).click()
+  const categoryDialog = page.getByRole('dialog', { name: 'Categorias da comunidade' })
+  await expect(categoryDialog.getByRole('button', { pressed: true })).toHaveCount(1)
+  const unselectedBorder = await categoryDialog.getByRole('button', { name: 'Boxe', exact: true }).evaluate((el) => getComputedStyle(el).borderTopColor)
+  await expect(categoryDialog.getByRole('button', { name: 'Musculação', exact: true })).toHaveCSS('border-top-color', unselectedBorder)
+  await expect(categoryDialog.getByRole('button', { name: 'Confirmar categorias (1)' })).toBeVisible()
+  await categoryDialog.getByRole('button', { name: 'Musculação', exact: true }).click()
   await page.getByRole('searchbox', { name: 'Buscar modalidade' }).fill('Corrida')
   await page.getByRole('button', { name: 'Corrida' }).click()
   await page.getByRole('button', { name: 'Confirmar categorias (3)' }).click()
+  await page.evaluate(() => { window.createImageBitmap = () => Promise.reject(new Error('Bitmap decoder unavailable')) })
   await attachPhoto(page, page.getByRole('main'))
+  const crop = page.getByRole('dialog', { name: 'Ajustar foto da comunidade' })
+  await expect(crop.getByLabel('Enquadramento da foto da comunidade')).toBeVisible()
+  await crop.getByLabel('Zoom').fill('2')
+  await crop.getByRole('button', { name: 'Usar esta foto' }).click()
   await expect(page.getByRole('img', { name: 'Foto da comunidade' })).toBeVisible()
   await page.getByRole('button', { name: 'Criar comunidade' }).click()
   await expect(page.getByRole('heading', { name: 'Equipe do tatame' })).toBeVisible()
@@ -367,6 +388,9 @@ test('opens the side menu and creates, joins, and leaves communities', async ({ 
 
   await page.getByRole('link', { name: /Equipe do tatame BJJ/ }).click()
   const remove = page.getByRole('button', { name: 'Excluir comunidade' })
+  const editCommunity = page.getByRole('link', { name: 'Editar comunidade' })
+  const [removeBox, editBox] = await Promise.all([remove.boundingBox(), editCommunity.boundingBox()])
+  expect(removeBox.width).toBeCloseTo(editBox.width, 0)
   await remove.click()
   const confirmation = page.getByRole('dialog', { name: 'Excluir comunidade?' })
   await expect(confirmation).toContainText('Equipe do tatame BJJ')
@@ -376,4 +400,62 @@ test('opens the side menu and creates, joins, and leaves communities', async ({ 
   await confirmation.getByRole('button', { name: 'Excluir comunidade' }).click()
   await expect(page).toHaveURL('/?tab=feed&section=communities')
   await expect(page.getByRole('link', { name: /Equipe do tatame BJJ/ })).toHaveCount(0)
+})
+
+test('publishes a saved routine as Musculação and expands the feed preview', async ({ page }) => {
+  const routine = { id: 'plan-a', name: 'Treino ABC', tags: [], routine_exercises: [] }
+  const exercises = ['Supino', 'Remada', 'Agachamento', 'Rosca', 'Leg press'].map((name) => ({ name, sets: 3, rest: 90 }))
+  let post
+  await page.route('**/rest/v1/workout_routines?*', (route) => route.fulfill({ json: [routine] }))
+  await page.route('**/rest/v1/rpc/publish_routine_post', (route) => {
+    const payload = route.request().postDataJSON()
+    expect(payload).toMatchObject({ source_routine: routine.id, post_audience: 'friends' })
+    post = { id: payload.draft_id, user_id: userId, caption: payload.post_caption, created_at: new Date().toISOString(),
+      workout: null, shared_routine: { name: routine.name, exercises } }
+    return route.fulfill({ status: 204 })
+  })
+  await page.route('**/rest/v1/posts?*', (route) => route.fulfill({ json: post ? [post] : [] }))
+  await page.goto('/workouts')
+  await page.getByRole('button', { name: 'Opções de Treino ABC' }).click()
+  await page.getByRole('button', { name: 'Publicar rotina' }).click()
+  await page.getByRole('dialog', { name: 'Publicar rotina' }).getByRole('button', { name: 'Publicar no feed' }).click()
+  await expect(page).toHaveURL('/?tab=feed&section=friends')
+  const list = page.getByRole('list', { name: 'Publicações de Amigos' })
+  await expect(list.getByText('Musculação')).toBeVisible()
+  const preview = list.getByRole('region', { name: 'Exercícios do treino' })
+  await expect(preview.getByRole('listitem')).toHaveCount(3)
+  await preview.getByRole('button', { name: 'Ver mais 2 exercícios' }).click()
+  await expect(preview.getByRole('listitem')).toHaveCount(5)
+})
+
+test('lets the community owner block and unblock a member', async ({ page }) => {
+  let present = true
+  let blocked = false
+  await page.route('**/rest/v1/communities?*', (route) => route.fulfill({
+    json: { id: groupId, owner_id: userId, name: 'Meu clube', bio: '', category: 'Musculação' },
+  }))
+  await page.route('**/rest/v1/community_members?*', (route) => {
+    const select = new URL(route.request().url()).searchParams.get('select')
+    if (select.includes('person:')) return route.fulfill({ json: present ? [{ person: host }] : [] })
+    return route.fulfill({ json: null, headers: { 'content-range': present ? '0-0/1' : '*/0' } })
+  })
+  await page.route('**/rest/v1/community_blocks?*', (route) => {
+    const select = new URL(route.request().url()).searchParams.get('select')
+    return route.fulfill({ json: select.includes('person:') ? (blocked ? [{ person: host }] : []) : null })
+  })
+  await page.route('**/rest/v1/rpc/moderate_community_member', (route) => {
+    const { target_member, moderation } = route.request().postDataJSON()
+    expect(target_member).toBe(hostId)
+    if (moderation === 'block') { blocked = true; present = false }
+    if (moderation === 'unblock') blocked = false
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/feed/communities/' + groupId)
+  await page.getByRole('button', { name: 'Gerenciar Marina' }).click()
+  await page.getByRole('dialog', { name: 'Marina' }).getByRole('button', { name: 'Bloquear membro' }).click()
+  await page.getByRole('dialog', { name: 'Bloquear membro?' }).getByRole('button', { name: 'Bloquear membro' }).click()
+  await expect(page.getByRole('heading', { name: 'Membros bloqueados' })).toBeVisible()
+  await page.getByRole('button', { name: 'Desbloquear' }).click()
+  await expect(page.getByRole('heading', { name: 'Membros bloqueados' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Gerenciar Marina' })).toHaveCount(0)
 })

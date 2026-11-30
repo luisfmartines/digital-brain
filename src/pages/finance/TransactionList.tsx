@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Trash2, X } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
+import Dialog from '../../components/ui/Dialog'
 import { INCOME_CATEGORY, SALARY_ICON, categoryOf } from '../../features/finance/categories'
 import { useDeleteTransaction } from '../../features/finance/queries'
 import { MONTHS_SHORT, type TxRow } from '../../features/finance/summary'
@@ -88,12 +89,7 @@ function TransactionSheet({ row, onClose, hidden }: { row: TxRow; onClose: () =>
   const tag = tagOf(row)
 
   return (
-    <div className={styles.overlay} onClick={onClose} role="presentation">
-      <div className={styles.sheet} role="dialog" aria-modal="true" aria-label="Detalhes do lançamento" onClick={(e) => e.stopPropagation()}>
-        <div className={styles.sheetHead}>
-          <strong>{row.title || c.label}</strong>
-          <button type="button" className={styles.sheetClose} onClick={onClose} aria-label="Fechar"><X size={18} /></button>
-        </div>
+    <Dialog title={row.title || c.label} onClose={onClose} className={styles.financeDialog} closeOnBackdrop busy={remove.isPending}>
         <dl className={styles.details}>
           <div><dt>Valor</dt><dd className={row.type === 'income' ? styles.pos : ''}>{hidden ? 'R$ ••••' : money(row)}</dd></div>
           <div><dt>Categoria</dt><dd>{c.label}</dd></div>
@@ -111,7 +107,6 @@ function TransactionSheet({ row, onClose, hidden }: { row: TxRow; onClose: () =>
         ) : (
           <button type="button" className={styles.dangerLink} onClick={() => setConfirm(true)}><Trash2 size={14} /> Excluir lançamento</button>
         )}
-      </div>
-    </div>
+    </Dialog>
   )
 }

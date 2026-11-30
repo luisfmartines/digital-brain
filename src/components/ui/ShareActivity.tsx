@@ -109,7 +109,7 @@ function renderCard(card: Card) {
   return canvas.toDataURL('image/png')
 }
 
-export default function ShareActivity({ card, label = 'Compartilhar' }: { card: Card; label?: string }) {
+export default function ShareActivity({ card, label = 'Compartilhar', iconOnly = false }: { card: Card; label?: string; iconOnly?: boolean }) {
   const [image, setImage] = useState('')
   const [error, setError] = useState('')
   const [sharing, setSharing] = useState(false)
@@ -145,7 +145,7 @@ export default function ShareActivity({ card, label = 'Compartilhar' }: { card: 
   }
 
   return <div className={styles.control}>
-    <button type="button" className={styles.button} aria-haspopup="dialog" onClick={open}><Share2 size={16} /> {label}</button>
+    <button type="button" className={styles.button} aria-label={label} title={iconOnly ? label : undefined} aria-haspopup="dialog" onClick={open}><Share2 size={18} /> {!iconOnly && label}</button>
     {!image && error && <p role="alert">{error}</p>}
     {image && <Dialog title={label} onClose={() => setImage('')} busy={sharing}>
       <img className={styles.preview} src={image} alt={[card.title, card.highlight, ...(card.metrics?.map((metric) => metric.label + ' ' + metric.value) ?? [])].filter(Boolean).join(' · ')} />

@@ -101,7 +101,7 @@
 
 .profileCounts {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin: 2px 0;
   padding-block: 12px 2px;
@@ -162,7 +162,7 @@
   cursor: pointer;
 }
 .profileRoutineCard strong { font-family: var(--font-heading); overflow-wrap: anywhere; }
-.profileRoutineCard small, .profileRoutineCard span { color: var(--color-text-muted); }
+.profileRoutineCard > small, .profileRoutineCard > span { color: var(--color-text-muted); }
 .weekTotal { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .weekTotal strong { font: 700 24px var(--font-heading); }
 .weekTotal small { color: var(--color-text-muted); }
@@ -212,3 +212,8 @@
 
 .legalLinks { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .legalLinks a { padding-block: 8px; color: var(--color-secondary); font-size: 13px; text-underline-offset: 3px; }
+
+.avatarCrop[data-community] { border-radius: 18px; }
+.profileName { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.profileName :is(h1, h2) { min-width: 0; overflow-wrap: anywhere; }
+.streak { display: inline-flex; gap: 3px; align-items: center; color: var(--color-secondary); font-size: .85rem; font-weight: 750; white-space: nowrap; }

@@ -1,18 +1,22 @@
-import { useState } from 'react'
-import { Activity, ChevronRight, Heart, MessageCircle, Send, Trophy, Zap } from 'lucide-react'
+import { useState, type CSSProperties } from 'react'
+import { Heart, MessageCircle, Share2, Sparkles } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import Avatar from '../../components/ui/Avatar'
+import { activityAppearance } from '../../components/ui/activityAppearance'
 import ActionSheet from '../../components/ui/ActionSheet'
 import { useDevice } from '../../expo/device'
-import { useToggleLike, type FeedPost } from '../../features/social/queries'
-import { ago, fmtNum, xpFor } from '../../features/workouts/utils'
+import { useToggleLike, type FeedExercise, type FeedPost } from '../../features/social/queries'
+import { ago, fmtNum } from '../../features/workouts/utils'
 import { formatDistance } from '../../features/workouts/activities'
+import TrainingExerciseThumbnail from './TrainingExerciseThumbnail'
+import feedStyles from './FeedPostCard.module.css'
 import styles from './workouts.module.css'
 
 export default function PostCard({ post, userId }: { post: FeedPost; userId: string }) {
   const navigate = useNavigate()
   const device = useDevice()
   const like = useToggleLike()
+  const [expanded, setExpanded] = useState(false)
   const [participantsOpen, setParticipantsOpen] = useState(false)
   const participants = [post.author, ...(post.collaborators ?? [])].filter((person) => person != null)
   const group = !!post.collaborators?.length
@@ -21,6 +25,14 @@ export default function PostCard({ post, userId }: { post: FeedPost; userId: str
     ? `${post.author ? nameOf(post.author) : 'Atleta'} e mais ${post.collaborators?.length} pessoas`
     : participants.map(nameOf).join(' e ')
   const w = post.workout
+  const routine = post.sharedRoutine
+  const exercises: FeedExercise[] = routine?.exercises ?? post.exercises ?? []
+  const title = routine?.name ?? w?.name
+  const category = routine ? 'Musculação' : w?.category ?? (w ? 'Musculação' : null)
+  const [CategoryIcon, categoryColor] = activityAppearance(category ?? 'Outro')
+  const categoryStyle = { '--activity-color': categoryColor } as CSSProperties
+  const xp = w?.xp ?? 0
+  const remaining = Math.max(0, exercises.length - 3)
   const photos = post.photo_urls?.length ? post.photo_urls : post.photo_url ? [post.photo_url] : []
   const lastComment = post.comments[post.comments.length - 1]
   const openComments = () => navigate(`/feed/posts/${post.id}/comments`)
@@ -28,7 +40,7 @@ export default function PostCard({ post, userId }: { post: FeedPost; userId: str
   async function share() {
     const author = post.author?.display_name ?? 'Um amigo'
     const msg = post.caption ? author + ' · ' + post.caption
-      : w ? `${author} concluiu ${w.name} no Hebbian.` : `${author} compartilhou uma foto no Hebbian.`
+      : routine ? author + ' compartilhou ' + routine.name + ' no Hebbian.' : w ? `${author} concluiu ${w.name} no Hebbian.` : `${author} compartilhou uma foto no Hebbian.`
     if (device || navigator.share) {
       try {
         if (device) await device.shareText(msg)
@@ -42,7 +54,7 @@ export default function PostCard({ post, userId }: { post: FeedPost; userId: str
   }
 
   return (
-    <li className={styles.post}>
+    <li className={feedStyles.post}>
       <div className={styles.postHead}>
         {group ? (
           <button type="button" className={styles.groupAvatars} onClick={() => setParticipantsOpen(true)} aria-label="Ver participantes do treino">
@@ -59,36 +71,46 @@ export default function PostCard({ post, userId }: { post: FeedPost; userId: str
           {group ? <button type="button" className={styles.groupName} aria-haspopup="dialog" onClick={() => setParticipantsOpen(true)}>{groupName}</button>
             : post.author ? <Link className={styles.profileLink} to={`/profiles/${post.author.id}`}><strong>{post.author.display_name ?? 'Atleta'}</strong></Link> : <strong>Atleta</strong>}
           {group && <small>Treino em conjunto</small>}
-          {w?.category && <span className={styles.postModality}><Activity size={13} /> {w.category}</span>}
-          <small>@{post.author?.username ?? 'usuário'} • {ago(post.created_at)}</small>
+          <small>{ago(post.created_at)}</small>
         </div>
+        {xp > 0 && <span className={feedStyles.xp}><Sparkles size={14} aria-hidden="true" /> +{fmtNum(xp)} XP</span>}
       </div>
-      {post.caption && <p className={styles.postCaption}>{post.caption}</p>}
-      {w && !w.category && <div className={styles.postTag}>
-        <span><Trophy size={12} /> {w.name}</span>
-        <b>{fmtNum(w.volume)} kg de volume</b>
-      </div>}
+      {title && <header className={feedStyles.heading}>
+        {category === title && !routine ? (
+          <h2 className={feedStyles.category} style={categoryStyle}><CategoryIcon size={14} aria-hidden="true" /> {title}</h2>
+        ) : <>
+          {category && <span className={feedStyles.category} style={categoryStyle}><CategoryIcon size={14} aria-hidden="true" /> {category}</span>}
+          <h2>{title}</h2>
+        </>}
+      </header>}
+      {post.caption && <p className={feedStyles.caption}>{post.caption}</p>}
+      {w && (w.minutes > 0 || w.volume > 0 || w.distance != null) && <dl className={feedStyles.metrics}>
+        {w.minutes > 0 && <div><dt>Tempo</dt><dd>{w.minutes >= 60 ? Math.floor(w.minutes / 60) + 'h ' : ''}{w.minutes % 60}min</dd></div>}
+        {w.volume > 0 && <div><dt>Volume</dt><dd>{fmtNum(w.volume)} kg</dd></div>}
+        {w.distance != null && <div><dt>Distância</dt><dd>{formatDistance(w.distance)}</dd></div>}
+      </dl>}
+      {exercises.length > 0 && <section className={feedStyles.preview} aria-label="Exercícios do treino">
+        <ul>
+          {(expanded ? exercises : exercises.slice(0, 3)).map((entry, index) => (
+            <li key={entry.name + ':' + index}>
+              <span className={feedStyles.thumbnail}><TrainingExerciseThumbnail name={entry.name}
+                exercise={entry.exercise} externalId={entry.externalId} /></span>
+              <span><strong>{entry.sets} {entry.sets === 1 ? 'série' : 'séries'}</strong> {entry.name}</span>
+            </li>
+          ))}
+        </ul>
+        {remaining > 0 && <button type="button" aria-expanded={expanded} onClick={() => setExpanded((open) => !open)}>
+          {expanded ? 'Mostrar menos' : 'Ver mais ' + remaining + (remaining === 1 ? ' exercício' : ' exercícios')}
+        </button>}
+      </section>}
       {photos.length > 0 && <div className={styles.postPhotos}>
-        {photos.map((url, index) => <img key={url} className={styles.photo} src={url} alt={`Foto ${index + 1} da publicação`} loading="lazy" />)}
+        {photos.map((url, index) => <img key={url} className={styles.photo} src={url} alt={'Foto ' + (index + 1) + ' da publicação'} loading="lazy" />)}
       </div>}
-      {w && (
-        <button type="button" className={styles.postSummary} onClick={() => navigate(`/workouts/view/${w.id}`)} aria-label={`Ver treino completo: ${w.name}`}>
-          <span className={styles.iconBox}><Zap size={15} /></span>
-          <div className={styles.rText}>
-            <strong>{w.top ? `${w.top.name} ${w.top.weight}kg` : w.category && !w.minutes ? 'Ver treino' : w.name}</strong>
-            {(w.minutes > 0 || w.distance != null) && <small>{[
-              w.minutes > 0 ? `${w.minutes} min de duração` : null,
-              w.distance != null ? formatDistance(w.distance) : null,
-            ].filter(Boolean).join(' · ')}</small>}
-          </div>
-          {!w.category && <span className={styles.badge}>+{xpFor(w.volume)} XP</span>}
-          <ChevronRight size={16} className={styles.chev} />
-        </button>
-      )}
-      <div className={styles.postActions}>
-        <button type="button" className={post.liked ? styles.likeOn : ''} onClick={() => like.mutate({ postId: post.id, liked: post.liked, userId })} aria-label="Curtir"><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} /> {post.likes}</button>
+      <div className={styles.postActions + ' ' + feedStyles.actions}>
+        <button type="button" className={post.liked ? styles.likeOn : ''} onClick={() => like.mutate({ postId: post.id, liked: post.liked, userId })} aria-label="Curtir" aria-pressed={post.liked}><Heart size={17} fill={post.liked ? 'currentColor' : 'none'} /> {post.likes}</button>
         <button type="button" onClick={openComments} aria-label="Comentários"><MessageCircle size={17} /> {post.comments.length}</button>
-        <button type="button" onClick={share} aria-label="Compartilhar"><Send size={16} /></button>
+        <button type="button" onClick={share} aria-label="Compartilhar"><Share2 size={17} /></button>
+        {w && <Link to={'/workouts/view/' + w.id} viewTransition aria-label={'Ver treino completo: ' + w.name}>Ver treino</Link>}
       </div>
       {lastComment && <p className={styles.commentLine}><b>{lastComment.author?.display_name?.split(' ')[0] ?? 'Usuário'}:</b> {lastComment.content}</p>}
       {post.comments.length > 1 && (

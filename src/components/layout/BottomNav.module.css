@@ -7,15 +7,12 @@
   backdrop-filter: blur(12px);
   border-top: 1px solid var(--color-border);
 }
+
 .link {
   position: relative; flex: 1; min-width: 0; min-height: 44px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
-  padding: 3px 1px 8px; text-align: center; overflow-wrap: anywhere;
-  font-size: clamp(0.625rem, 2.55vw, 0.75rem); font-weight: 700;
-  color: var(--color-text-muted); text-decoration: none;
+  display: grid; place-items: center; color: #fff; text-decoration: none;
 }
-.active { color: var(--color-secondary); }
-.active::after {
-  content: ''; position: absolute; bottom: 2px; width: 4px; height: 4px; border-radius: 50%;
-  background: var(--color-secondary);
-}
+.link svg { position: relative; }
+.link::before { content: ''; position: absolute; width: min(52px, 90%); height: 38px; border-radius: 13px; }
+.active::before { background: #34343c; }
+:global([data-theme="light"]) .nav { background: #17171c; border-color: #323238; }

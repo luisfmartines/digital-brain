@@ -90,3 +90,18 @@ export function usePublishPost() {
     ]),
   })
 }
+
+export function usePublishRoutine() {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ draftId, routineId, caption, audience }: {
+      draftId: string; routineId: string; caption: string; audience: PostAudience
+    }) => {
+      const { error } = await supabase.rpc('publish_routine_post', {
+        draft_id: draftId, source_routine: routineId, post_caption: caption, post_audience: audience,
+      })
+      if (error) throw new Error('Não foi possível publicar a rotina. Tente novamente.')
+    },
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['social'] }),
+  })
+}

@@ -1,0 +1,70 @@
+.page { width: min(100%, var(--app-width)); min-height: 100dvh; display: grid; align-content: start; gap: 16px; margin: 0 auto; padding: 0 var(--page-gutter) calc(18px + env(safe-area-inset-bottom)); view-transition-name: app-page; }
+.header { position: sticky; z-index: 2; top: 0; display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 8px; padding-block: calc(8px + env(safe-area-inset-top)) 8px; background: var(--color-bg); }
+.header h1 { grid-column: 2; font-size: 1.04rem; text-align: center; line-height: 1.2; }
+.header a, .filter { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-surface-2); color: var(--color-text); text-decoration: none; font-size: .85rem; font-weight: 700; cursor: pointer; }
+.intro { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.intro p, .card p, .detailLead p, .sessionHead p { margin: 5px 0 0; color: var(--color-text-muted); line-height: 1.5; }
+.group { display: grid; gap: 11px; }
+.card, .session, .detailLead { display: grid; gap: 7px; min-width: 0; padding: 15px; border: 1px solid var(--color-border); border-radius: 20px; background: var(--color-surface); color: var(--color-text); }
+.card { text-decoration: none; }
+.meta, .time, .sessionHead p, .session li small { color: var(--color-text-muted); font-size: .79rem; }
+.card p { font-size: .88rem; }
+.session[data-letter="A"] { --session-color: #f4b388; }
+.session[data-letter="B"] { --session-color: #9acafa; }
+.session[data-letter="C"] { --session-color: #d1bbff; }
+.session[data-letter="D"] { --session-color: #8ddbc1; }
+.session[data-letter="E"] { --session-color: #f0c989; }
+.session[data-letter="F"] { --session-color: #efa9b6; }
+:global([data-theme="light"]) .session[data-letter] { --session-color: #3d5571; }
+.sessionHead { display: grid; grid-template-columns: 42px minmax(0, 1fr); align-items: center; gap: 10px; }
+.sessionHead h2 { font-size: 1.05rem; }
+.sessionHead p { margin: 2px 0; }
+.session ul { display: grid; gap: 10px; list-style: none; padding: 0; margin: 6px 0 0; }
+.session li { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 10px; align-items: center; }
+.session li small { display: block; margin-top: 3px; }
+.session li small b { color: var(--session-color); }
+.thumb { display: grid; place-items: center; width: 46px; height: 46px; overflow: hidden; border-radius: 11px; background: var(--color-surface-2); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.sticky { position: sticky; bottom: 0; display: grid; gap: 6px; padding: 9px 0 calc(6px + env(safe-area-inset-bottom)); background: var(--color-bg); }
+.sticky p { margin: 0; text-align: center; font-size: .82rem; }
+.primary { display: grid; place-items: center; min-height: 46px; width: 100%; border: 1px solid var(--color-border); border-radius: 999px; padding: 10px 16px; color: var(--color-on-primary); background: var(--color-primary); text-decoration: none; font: 750 .89rem var(--font-body); cursor: pointer; }
+.primary:disabled { opacity: .6; cursor: wait; }
+
+.intro { padding-block: 5px 9px; border-bottom: 1px solid var(--color-border); }
+.intro h2, .detailLead h2 { font-size: clamp(1.35rem, 5.4vw, 1.85rem); letter-spacing: -.035em; }
+.intro p { font-size: .85rem; }
+.group h2 { margin-top: 2px; color: var(--color-text-muted); font-size: .87rem; }
+.card { gap: 11px; border-radius: 17px; padding: 13px; }
+.cardHeading { display: grid; grid-template-columns: 41px minmax(0, 1fr) 17px; align-items: center; gap: 10px; }
+.cardHeading h3 { font-size: 1.11rem; line-height: 1.25; }
+.cardHeading > svg { color: var(--color-text-muted); }
+.placeIcon, .sessionHead i { display: grid; place-items: center; border-radius: 12px; width: 41px; height: 41px; background: var(--color-surface-2); color: var(--plan-tone, var(--color-secondary)); font: 750 1rem var(--font-heading); }
+.sessionHead i { color: var(--session-color, var(--color-secondary)); }
+.card p, .detailLead p { margin: 0; }
+.goal { color: var(--plan-tone, var(--color-secondary)); font-size: .74rem; font-weight: 750; }
+[data-goal="Força"] { --plan-tone: #9acafa; }
+[data-goal="Hipertrofia"] { --plan-tone: #d1bbff; }
+[data-goal="Condicionamento"] { --plan-tone: var(--color-secondary); }
+:global([data-theme="light"]) [data-goal="Força"] { --plan-tone: #345a86; }
+:global([data-theme="light"]) [data-goal="Hipertrofia"] { --plan-tone: #65458d; }
+.schedule { display: grid; gap: 8px; padding: 9px 11px; background: var(--color-surface-2); border-radius: 12px; }
+.scheduleMeta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 3px 8px; font-size: .75rem; }
+.time { display: inline-flex; align-items: center; gap: 4px; }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; list-style: none; padding: 0; margin: 0; }
+.week li { display: grid; gap: 4px; text-align: center; color: var(--color-text-muted); font-size: .64rem; }
+.week abbr { text-decoration: none; }
+.dayStroke { display: block; height: 3px; border-radius: 4px; background: var(--color-border); }
+.week li[data-active] { color: var(--color-text); font-weight: 750; }
+.week li[data-active] .dayStroke { background: var(--plan-tone, var(--color-secondary)); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.detailLead { gap: 9px; }
+.detailLead .week { margin: 4px 0; }
+.filterForm { display: grid; gap: 13px; }
+.filterGroup { min-width: 0; padding: 0; margin: 0; border: 0; }
+.filterGroup legend { padding: 0; margin-bottom: 6px; font-size: .83rem; font-weight: 750; }
+.filterOptions { display: flex; flex-wrap: wrap; gap: 6px; }
+.filterOptions button { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; padding: 7px 10px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface-2); color: var(--color-text); font: 650 .8rem var(--font-body); cursor: pointer; }
+.filterOptions button[aria-pressed="true"] { border-color: var(--color-secondary); background: var(--color-primary-soft); }
+.filterOptions button svg { color: var(--color-secondary); }
+.filterActions { position: sticky; bottom: -2px; display: grid; grid-template-columns: auto 1fr; gap: 8px; padding-block: 7px; background: var(--color-surface); }
+.filterActions button:disabled { opacity: .5; cursor: default; }

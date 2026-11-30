@@ -8,7 +8,8 @@
 .challengeHeading a:hover { text-decoration: underline; }
 .tabs { display: grid; grid-template-columns: 1fr 1fr 1.3fr 1fr; border-bottom: 1px solid var(--color-border); }
 .tabs a { display: grid; place-items: center; min-height: 44px; padding: 6px 2px; border-bottom: 2px solid transparent; margin-bottom: -1px; text-decoration: none; color: var(--color-text-muted); font-size: clamp(.7rem, 3.2vw, .9rem); font-weight: 750; }
-.tabs a[aria-current='page'] { color: var(--color-secondary); border-color: currentColor; }
+.tabs a[aria-current='page'] { color: #fff; border-color: currentColor; }
+:global([data-theme='light']) .tabs a[aria-current='page'] { background: #23232a; border-color: #23232a; border-radius: 9px 9px 0 0; }
 .intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 4px 0; }
 .intro h1, .section h2 { margin: 0; font-size: clamp(1rem, 4.7vw, 1.35rem); }
 .intro p, .muted, .empty { margin: 4px 0 0; color: var(--color-text-muted); font-size: .875rem; }
@@ -38,11 +39,11 @@ dialog.composer {
 .audience { min-height: 44px; min-width: 0; display: grid; gap: 5px; color: var(--color-text-muted); font-size: .78rem; font-weight: 700; }
 @media (max-width: 420px) {
   .composeFooter { grid-template-columns: minmax(0, 1fr); }
-  .audience select { width: 100%; }
+  .audience button { width: 100%; }
 }
 .audience svg { flex: none; }
 .audience span { display: flex; align-items: center; gap: 5px; }
-.audience select, .durationField input { min-width: 0; max-width: 100%; padding: 7px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface-2); color: var(--color-text); }
+.audience button, .durationField input { min-width: 0; max-width: 100%; padding: 7px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--color-surface-2); color: var(--color-text); }
 .durationField { display: grid; gap: 5px; font-size: .85rem; }
 .challengePhoto { display: block; width: min(100%, 160px); aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
 .primary, .secondary, .iconButton, .leave, .textLink {
@@ -106,7 +107,7 @@ dialog.composer {
 .category, .memberStatus { color: var(--color-secondary); font-size: .8125rem; font-weight: 800; }
 .memberStatus { display: flex; align-items: center; gap: 6px; }
 .person .host { margin-left: auto; color: var(--color-secondary); }
-.leave { justify-self: start; color: var(--color-danger); border-color: var(--color-border); background: transparent; }
+.leave { justify-self: stretch; justify-content: center; color: var(--color-danger); border-color: var(--color-border); background: transparent; }
 .challenge { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: var(--card-padding); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-md); }
 .challenge svg { color: var(--color-secondary); }
 .challengeList { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
@@ -125,3 +126,16 @@ dialog.composer {
 .chooseModality { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: var(--radius-md); color: var(--color-text); background: var(--color-surface-2); cursor: pointer; text-align: start; }
 .chooseModality span { display: grid; gap: 2px; }
 .chooseModality strong, .chooseModality svg { color: var(--color-secondary); }
+
+.audience button { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; text-align: left; cursor: pointer; }
+.audienceChoices { display: grid; gap: 8px; }
+.audienceChoices button { display: flex; align-items: center; justify-content: space-between; min-height: 52px; padding: 10px 12px; gap: 10px; border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface-2); text-align: left; cursor: pointer; }
+.audienceChoices button[aria-pressed="true"] { border-color: var(--color-secondary); }
+.audienceChoices button svg { flex: none; color: var(--color-secondary); }
+
+.memberRow { display: flex; align-items: stretch; gap: 6px; }
+.memberRow > a { flex: 1; min-width: 0; }
+.memberRow > button { flex-shrink: 0; }
+
+.stack[data-posts] .textLink { color: var(--color-text); }
+.standalone { view-transition-name: app-page; }

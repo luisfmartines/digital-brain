@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
-import { ArrowLeft, Bell, ChevronRight, Dumbbell, MessageSquare, Trophy } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft, Bell, ChevronRight, Dumbbell, MessageSquare, Trash2, Trophy } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { inviteDeadline, useNotifications, useReadNotifications, type AppNotification } from '../../features/social/notifications'
+import { inviteDeadline, useDeleteNotification, useNotifications, useReadNotifications, type AppNotification } from '../../features/social/notifications'
 import { ago } from '../../features/workouts/utils'
 import Avatar from '../ui/Avatar'
 import Dialog from '../ui/Dialog'
@@ -16,7 +16,9 @@ const filters = [
 ] as const
 const icons = { post: MessageSquare, challenge: Trophy, invite: Dumbbell, app: Bell }
 
-function NotificationRow({ item, now, close, markRead }: { item: AppNotification; now: number; close: () => void; markRead: (id: string) => void }) {
+function NotificationRow({ item, now, close, markRead, remove, removing }: { item: AppNotification; now: number; close: () => void; markRead: (id: string) => void; remove: () => void; removing: boolean }) {
+  const touchStart = useRef<{ x: number; y: number; id: number } | null>(null)
+  const [offset, setOffset] = useState(0)
   const Icon = icons[item.kind]
   const name = item.actor?.display_name || item.actor?.username
   const to = item.post_id ? `/feed/posts/${item.post_id}` : item.challenge_id
@@ -37,9 +39,37 @@ function NotificationRow({ item, now, close, markRead }: { item: AppNotification
     {preview ? <img className={styles.preview} src={preview} alt="" loading="lazy" /> : to && <ChevronRight className={styles.arrow} size={16} />}
     {!item.read_at && <span className={styles.unreadDot} aria-label="Nova" />}
   </>
-  return <li>{to
+  return <li className={styles.swipeRow} data-read={!!item.read_at}
+    onTouchStart={(event) => {
+      const touch = event.touches[0]
+      touchStart.current = item.read_at && !removing && event.touches.length === 1
+        ? { x: touch.clientX, y: touch.clientY, id: touch.identifier } : null
+    }}
+    onTouchMove={(event) => {
+      const start = touchStart.current
+      if (!start || event.touches.length !== 1) return
+      const { clientX, clientY } = event.touches[0]
+      const dx = clientX - start.x
+      setOffset(Math.abs(dx) > Math.abs(clientY - start.y) * 1.5 ? Math.max(-88, Math.min(0, dx)) : 0)
+    }}
+    onTouchEnd={(event) => {
+      const start = touchStart.current
+      touchStart.current = null
+      setOffset(0)
+      const touch = Array.from(event.changedTouches).find((point) => point.identifier === start?.id)
+      if (!start || !touch) return
+      const dx = start.x - touch.clientX
+      if (dx >= 68 && dx > Math.abs(touch.clientY - start.y) * 1.5) {
+        event.preventDefault()
+        remove()
+      }
+    }}
+    onTouchCancel={() => { touchStart.current = null; setOffset(0) }}>
+    {item.read_at && <button type="button" className={styles.deleteNotification}
+      aria-label={'Excluir notificação: ' + item.title} disabled={removing} onClick={remove}><Trash2 size={17} /></button>}
+    <div className={styles.swipeContent} style={offset ? { transform: 'translateX(' + offset + 'px)' } : undefined}>{to
     ? <Link className={styles.row} to={to} onClick={() => { if (!item.read_at) markRead(item.id); close() }}>{content}</Link>
-    : <div className={styles.row}>{content}</div>}
+    : <div className={styles.row}>{content}</div>}</div>
   </li>
 }
 
@@ -49,6 +79,7 @@ export default function NotificationButton() {
   const [filter, setFilter] = useState<(typeof filters)[number]['kind']>('all')
   const query = useNotifications()
   const read = useReadNotifications()
+  const deletion = useDeleteNotification()
   const items = query.data ?? []
   const unread = items.filter((item) => !item.read_at).length
   const close = () => setOpen(false)
@@ -84,9 +115,11 @@ export default function NotificationButton() {
       {groups.map((group) => group.items.length > 0 && <section key={group.label}>
         <h3 className={styles.groupTitle}>{group.label}</h3>
         <ul className={styles.list}>
-          {group.items.map((item) => <NotificationRow key={item.id} item={item} now={now} close={close} markRead={read.mutate} />)}
+          {group.items.map((item) => <NotificationRow key={item.id} item={item} now={now} close={close} markRead={read.mutate}
+            remove={() => deletion.mutate(item.id)} removing={deletion.isPending} />)}
         </ul>
       </section>)}
+      {deletion.isError && <p role="alert">{deletion.error.message}</p>}
       {read.isError && <p role="alert">{read.error.message}</p>}
     </Dialog>}
   </>

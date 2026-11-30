@@ -12,7 +12,7 @@ import { removeExercisePhoto, uploadExercisePhoto } from '../exercisedb/exercise
 export interface Exercise { id: string; name: string; muscle_group: string; equipment: string | null; user_id: string | null; photo_path?: string | null }
 export const isCustomExercise = (exercise: Exercise, userId?: string) =>
   !!userId && exercise.user_id === userId && !exercise.id.startsWith(userId + ':')
-export interface RoutineExercise { id: string; position: number; target_sets: number; rest_seconds: number; exercise: Exercise }
+export interface RoutineExercise { id: string; position: number; target_sets: number; target_reps?: number | null; rest_seconds: number; exercise: Exercise }
 export interface Routine { id: string; name: string; focus: string | null; notes: string | null; tags: string[]; created_at: string; routine_exercises: RoutineExercise[] }
 export interface SessionSet extends SetLike { id: string; exercise_id: string; set_number: number; exercise_order: number; set_type?: SetType | null; exercise: Exercise }
 export interface Session extends Timing { id: string; name: string; routine_id: string | null; photo_url: string | null; photo_urls?: string[]; workout_sets: SessionSet[] }
@@ -20,7 +20,7 @@ export interface PrevSet { exercise_id: string; set_number: number; weight_kg: n
 
 // A foto é opcional e pode ainda não existir no esquema do ambiente.
 const EX = '*'
-const ROUTINE = `id, name, focus, notes, tags, created_at, routine_exercises(id, position, target_sets, rest_seconds, exercise:exercises(${EX}))`
+const ROUTINE = `id, name, focus, notes, tags, created_at, routine_exercises(id, position, target_sets, target_reps, rest_seconds, exercise:exercises(${EX}))`
 const sortRoutine = (r: Routine): Routine => ({
   ...r,
   routine_exercises: [...(r.routine_exercises ?? [])].map((row) => ({ ...row, exercise: translateExercise(row.exercise) })).sort((a, b) => a.position - b.position),
@@ -196,7 +196,7 @@ export function useEditExercise() {
   })
 }
 
-export interface RoutineRow { exercise_id: string; target_sets: number; rest_seconds: number }
+export interface RoutineRow { exercise_id: string; target_sets: number; target_reps?: number | null; rest_seconds: number }
 
 export function useSaveRoutine() {
   const qc = useQueryClient()
