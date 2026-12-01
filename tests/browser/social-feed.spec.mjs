@@ -80,10 +80,17 @@ test.beforeEach(async ({ page }) => {
     if (name === 'leaderboard_week') body = [{ user_id: userId, workouts: 1, minutes: 38, volume_kg: 0 }]
     if (name === 'list_workout_challenges_with_photos') body = challenges
     if (name === 'community_streak_ranking' || name === 'community_streak_ranking_page') body = [{ user_id: hostId, display_name: 'Marina', streak: 3, active_days: 6, position: 1 }]
-    if (name === 'challenge_photo_ranking') {
+    if (name === 'challenge_photo_ranking' || name === 'challenge_photo_ranking_page') {
       const challenge = challenges.find(({ id }) => id === req.postDataJSON().target)
       body = [{ user_id: hostId, display_name: 'Marina', streak: 2, active_days: 3, position: 1 }]
       if (challenge?.joined) body.push({ user_id: userId, display_name: 'Alex', streak: 0, active_days: 0, today_photos: 1, position: 2 })
+      if (name.endsWith('_page') && challenge?.id === challengeId && !challenge.joined) {
+        const positions = [...body, ...Array.from({ length: 30 }, (_, index) => ({
+          user_id: 'rank-' + (index + 2), display_name: 'Atleta ' + (index + 2), streak: 0, active_days: 0, position: index + 2,
+        }))]
+        const { page_offset } = req.postDataJSON()
+        body = positions.slice(page_offset, page_offset + 30)
+      }
     }
     if (name === 'workout_challenges' && method === 'POST') {
       const input = req.postDataJSON()
@@ -213,7 +220,7 @@ test('publishes a workout with its modality in the header from the fixed feed ac
   await expect(activity).toHaveCSS('border-radius', '20px')
   await expect(activity.getByText('+72 XP')).toHaveCSS('color', 'rgb(203, 252, 85)')
   await expect(activity.getByRole('heading', { name: 'Ciclismo' })).not.toHaveCSS('color', 'rgb(236, 236, 241)')
-  await expect(page.getByRole('button', { name: 'Adicionar treino' })).toHaveCSS('background-color', 'rgb(203, 252, 85)')
+  await expect(page.getByRole('button', { name: 'Adicionar treino' })).toHaveCSS('background-color', 'color(srgb 0.796078 0.988235 0.333333 / 0.9)')
   await expect(activity.getByRole('img', { name: 'Foto 1 da publicação' })).toBeVisible()
   await activity.getByRole('button', { name: 'Alex e mais 3 pessoas' }).click()
   const participants = page.getByRole('dialog', { name: 'Participantes do treino' })
@@ -243,6 +250,20 @@ test('lists user-created challenges, supports joining and leaving, and creates o
   await expect(page.getByRole('heading', { name: 'Treine durante 7 dias' })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Pódio' })).toContainText('Marina')
   await expect(page.getByRole('heading', { name: 'Metas de hoje' })).toHaveCount(0)
+  const join = page.getByRole('button', { name: 'Participar do desafio' })
+  const [cover, joinBox] = await Promise.all([
+    page.getByRole('article').boundingBox(),
+    join.boundingBox(),
+  ])
+  expect(joinBox.width).toBeCloseTo(cover.width, 0)
+  expect(joinBox.y + joinBox.height).toBeGreaterThan(830)
+  await page.getByRole('link', { name: 'Ver ranking' }).click()
+  await expect(page).toHaveURL('/feed/challenges/' + challengeId + '/ranking')
+  await expect(page.getByRole('heading', { name: 'Ranking do desafio' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Posições' }).getByRole('listitem')).toHaveCount(30)
+  await page.getByRole('button', { name: 'Ver mais posições' }).click()
+  await expect(page.getByRole('list', { name: 'Posições' }).getByRole('listitem')).toHaveCount(31)
+  await page.getByRole('link', { name: 'Voltar', exact: true }).click()
   await page.getByRole('button', { name: 'Participar do desafio' }).click()
   await expect(page.getByRole('progressbar', { name: 'Progresso da meta de fotos de treino' })).toHaveAttribute('value', '1')
   await expect(page.getByRole('progressbar', { name: 'Progresso da meta de fotos de treino' })).toHaveAttribute('max', '2')
@@ -269,7 +290,15 @@ test('lists user-created challenges, supports joining and leaving, and creates o
   const own = page.getByRole('listitem').filter({ hasText: '30 dias em movimento' })
   await expect(own.getByRole('img', { name: 'Capa do desafio' })).toBeVisible()
   await own.getByRole('link').click()
-  await page.getByRole('button', { name: 'Editar desafio' }).click()
+  const manage = page.getByRole('region', { name: 'Gerenciar desafio' })
+  const [manageBox, editButton, deleteButton] = await Promise.all([
+    manage.boundingBox(),
+    manage.getByRole('button', { name: 'Editar desafio' }).boundingBox(),
+    manage.getByRole('button', { name: 'Excluir desafio' }).boundingBox(),
+  ])
+  expect(editButton.width).toBeCloseTo(deleteButton.width, 0)
+  expect(deleteButton.x + deleteButton.width).toBeCloseTo(manageBox.x + manageBox.width, 0)
+  await manage.getByRole('button', { name: 'Editar desafio' }).click()
   const edit = page.getByRole('dialog', { name: 'Editar desafio' })
   await edit.getByLabel('Nome do desafio').fill('Consistência à prova')
   await edit.getByRole('button', { name: 'Salvar alterações' }).click()
@@ -358,10 +387,11 @@ test('opens the side menu and creates, joins, and leaves communities', async ({ 
   await page.getByRole('button', { name: 'Entrar na comunidade' }).click()
   await expect(page.getByText('Você faz parte')).toBeVisible()
   await expect(page.getByRole('list', { name: 'Pódio' })).toContainText('3 dias seguidos')
-  await page.getByRole('button', { name: 'Ver ranking' }).click()
-  const rank = page.getByRole('dialog', { name: 'Ranking da comunidade' })
-  await expect(rank.getByRole('list', { name: 'Posições da comunidade' })).toContainText('Marina')
-  await rank.getByRole('button', { name: 'Fechar' }).click()
+  await page.getByRole('link', { name: 'Ver ranking' }).click()
+  await expect(page).toHaveURL('/feed/communities/' + groupId + '/ranking')
+  await expect(page.getByRole('heading', { name: 'Ranking da comunidade' })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Posições' })).toContainText('Marina')
+  await page.getByRole('link', { name: 'Voltar', exact: true }).click()
   await expect(page.getByText('2 membros · Pública')).toBeVisible()
   await page.getByRole('button', { name: 'Sair da comunidade' }).click()
   await page.getByRole('dialog', { name: 'Sair da comunidade?' }).getByRole('button', { name: 'Sair', exact: true }).click()

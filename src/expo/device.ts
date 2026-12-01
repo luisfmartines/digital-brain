@@ -10,7 +10,10 @@ export const appIcon = isNative
   ? Asset.fromModule(icon).uri
   : `${process.env.EXPO_BASE_URL || '/'}icons/icon-192.png`
 
+export type NavigationGlassBounds = { x: number; y: number; width: number; height: number }
+
 interface DeviceActions {
+  setNavigationGlass?: (bounds: NavigationGlassBounds | null) => Promise<void>
   isExpoGo: boolean
   foregroundSequence: number
   openAuth: (url: string, redirect: string) => Promise<string | null>

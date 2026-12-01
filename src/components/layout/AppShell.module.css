@@ -24,11 +24,12 @@
   border-radius: 50%;
   background: var(--color-surface-2);
   color: var(--color-secondary);
-  box-shadow: none;
+  -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-highlight);
 }
 /* Treino: escuro, igual nos dois temas */
 .fabDark {
-  background: #0d0d10;
+  background: color-mix(in srgb, #0d0d10 var(--glass-opacity), transparent);
   border: 1px solid #2f2f38;
   color: var(--color-primary);
 }

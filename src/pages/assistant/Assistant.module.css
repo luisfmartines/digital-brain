@@ -88,7 +88,7 @@
 .composerWrap {
   position: fixed; z-index: 7; left: 50%; transform: translateX(-50%);
   width: 100%; max-width: var(--app-width); box-sizing: border-box;
-  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
+  bottom: var(--nav-offset);
   padding: 10px var(--page-gutter) 6px;
   background: color-mix(in srgb, var(--color-bg) 94%, transparent);
   backdrop-filter: blur(12px);

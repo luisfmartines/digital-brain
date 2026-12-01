@@ -35,3 +35,5 @@ export const ExerciseDetailPage = lazy(() => import('../pages/workouts/ExerciseD
 export const FinancePage = lazy(() => import('../pages/finance/FinancePage'))
 
 export const TrainingLibraryPage = lazy(() => import('../pages/workouts/TrainingLibraryPage'))
+
+export const GroupRankingPage = lazy(() => import('../pages/social/GroupRankingPage'))

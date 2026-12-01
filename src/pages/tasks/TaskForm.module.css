@@ -36,7 +36,7 @@
 .cat span, .catOn span { flex: 1; text-align: left; }
 .catOn { border-color: var(--color-secondary); background: var(--color-surface-2); color: var(--color-text); }
 
-.segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: var(--radius-md); background: var(--color-surface); }
+.segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-surface) var(--glass-opacity), transparent); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-highlight); }
 .seg, .segOn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-muted); font-size: 12px; font-weight: 600; cursor: pointer; }
 .segOn { background: var(--color-surface-2); color: var(--color-text); }
 .seg i, .segOn i { width: 6px; height: 6px; border-radius: 50%; }
@@ -51,7 +51,7 @@
 .iconBox { width: 36px; height: 36px; display: grid; place-items: center; flex-shrink: 0; border-radius: 12px; background: var(--color-surface-2); color: var(--color-secondary); }
 
 .error { margin: 0; color: var(--color-danger); font-size: 13px; }
-.primary { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 15px; border: 0; border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text); font-weight: 700; cursor: pointer; box-shadow: var(--action-outline); }
+.primary { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 15px; border: 0; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-surface-2) var(--glass-opacity), transparent); color: var(--color-text); font-weight: 700; cursor: pointer; -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-highlight); }
 .primary:disabled { opacity: 0.5; }
 .cancel { padding: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: transparent; color: var(--color-text-muted); cursor: pointer; }
 .page { view-transition-name: app-page; }

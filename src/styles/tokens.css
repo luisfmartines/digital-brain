@@ -28,9 +28,14 @@
   --app-width: 640px;
   --page-gutter: clamp(12px, 4vw, 24px);
   --card-padding: clamp(12px, 4vw, 20px);
-  --nav-height: 64px;
+  --nav-height: 60px;
+  --nav-gap: 8px;
+  --nav-offset: calc(var(--nav-height) + var(--nav-gap) + env(safe-area-inset-bottom));
+  --glass-highlight: inset 0 1px 0 rgb(255 255 255 / .14);
+  --glass-filter: none;
+  --glass-opacity: 100%;
   --fab-size: clamp(44px, 13vw, 56px);
-  --fab-offset: calc(var(--nav-height) + 8px + env(safe-area-inset-bottom));
+  --fab-offset: calc(var(--nav-offset) + 8px);
   --fab-right: max(var(--page-gutter), calc((100% - var(--app-width)) / 2 + var(--page-gutter)));
 
   --radius-md: 14px;
@@ -52,4 +57,9 @@
   --color-text: #131318;
   --color-text-muted: #4d5642;
   --color-danger: #ba1a1a;
+}
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  @media not (prefers-reduced-transparency: reduce) {
+    :root { --glass-filter: blur(20px) saturate(1.2); --glass-opacity: 79%; }
+  }
 }

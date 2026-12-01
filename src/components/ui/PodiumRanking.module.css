@@ -1,7 +1,7 @@
 .list { display: grid; gap: 9px; }
 .list, .podium { list-style: none; padding: 0; margin: 0; }
 .podium { display: flex; align-items: flex-end; justify-content: center; gap: 7px; padding-top: 3px; }
-.podium .athlete { flex: 1 1 0; max-width: calc((100% - 14px) / 3); min-width: 0; border-radius: 15px; }
+.podium .athlete { flex: 1 1 0; min-width: 0; border-radius: 15px; }
 .podium .athlete a {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 42px 2.1rem auto;
@@ -18,7 +18,8 @@
 .podium .identity strong { font-size: .82rem; }
 .podium .score { justify-items: center; text-align: center; white-space: normal; width: 100%; }
 .podium .score strong { font-size: clamp(.77rem, 2.8vw, .93rem); overflow-wrap: anywhere; }
-.podium .score small { white-space: nowrap; }
+.podium .score small { display: block; white-space: normal; }
+.podium .athlete:only-child a { min-height: 0; padding-block: 14px; }
 .athlete { border: 1px solid var(--color-border); border-radius: 17px; background: var(--color-surface); }
 .athlete a { display: grid; grid-template-columns: 25px 38px minmax(0, 1fr) auto; align-items: center; gap: clamp(5px, 2vw, 10px); padding: 11px 10px; color: var(--color-text); text-decoration: none; border-radius: inherit; }
 .position { display: grid; place-items: center; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }

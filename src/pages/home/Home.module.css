@@ -57,7 +57,7 @@
 .boxOn { background: var(--color-primary); border-color: var(--color-secondary); }
 .struck { color: var(--color-secondary); text-decoration: line-through; }
 /* Alternador Home | Feed */
-.tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px; border-radius: var(--radius-md); background: var(--color-surface); }
+.tabs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding: 4px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-surface) var(--glass-opacity), transparent); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-highlight); }
 .tab, .tabOn { padding: 10px 4px; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-muted); font-size: 12px; font-weight: 700; cursor: pointer; }
 .tabOn { background: var(--color-surface-2); color: var(--color-text); }
 

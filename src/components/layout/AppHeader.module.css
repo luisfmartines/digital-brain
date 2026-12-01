@@ -4,8 +4,9 @@
   position: sticky; top: 0; z-index: 5;
   display: flex; align-items: center; justify-content: space-between;
   gap: 8px; padding: calc(8px + env(safe-area-inset-top)) var(--page-gutter) 8px;
-  background: color-mix(in srgb, var(--color-bg) 92%, transparent);
-  backdrop-filter: blur(12px);
+  background: color-mix(in srgb, var(--color-bg) var(--glass-opacity), transparent);
+  -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--color-border) 70%, transparent);
 }
 .title { font-family: var(--font-heading); font-weight: 700; font-size: 16px; line-height: 1.1; }
 .actions { display: flex; align-items: center; gap: clamp(2px, 1.5vw, 10px); }

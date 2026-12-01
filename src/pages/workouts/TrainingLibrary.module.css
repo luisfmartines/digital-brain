@@ -27,7 +27,7 @@
 .thumb img { width: 100%; height: 100%; object-fit: cover; }
 .sticky { position: sticky; bottom: 0; display: grid; gap: 6px; padding: 9px 0 calc(6px + env(safe-area-inset-bottom)); background: var(--color-bg); }
 .sticky p { margin: 0; text-align: center; font-size: .82rem; }
-.primary { display: grid; place-items: center; min-height: 46px; width: 100%; border: 1px solid var(--color-border); border-radius: 999px; padding: 10px 16px; color: var(--color-on-primary); background: var(--color-primary); text-decoration: none; font: 750 .89rem var(--font-body); cursor: pointer; }
+.primary { display: grid; place-items: center; min-height: 46px; width: 100%; border: 1px solid var(--color-border); border-radius: 999px; padding: 10px 16px; color: var(--color-on-primary); background: color-mix(in srgb, var(--color-primary) max(var(--glass-opacity), 90%), transparent); text-decoration: none; font: 750 .89rem var(--font-body); cursor: pointer; -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-highlight); }
 .primary:disabled { opacity: .6; cursor: wait; }
 
 .intro { padding-block: 5px 9px; border-bottom: 1px solid var(--color-border); }

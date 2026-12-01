@@ -190,7 +190,7 @@ function ChallengeDetail({ challenge }: { challenge: Challenge }) {
       {underway && <Link to="/workouts" className={styles.secondary}>Ir para meus treinos</Link>}
     </section>}
     <GroupRanking kind="challenge" id={challenge.id} days={periods} weekly={weekly} />
-    {challenge.is_creator && <section aria-label="Gerenciar desafio" className={styles.challengeMeta}>
+    {challenge.is_creator && <section aria-label="Gerenciar desafio" className={styles.challengeManage}>
       <button type="button" className={styles.secondary} onClick={() => setEditing(true)} disabled={remove.isPending}><Pencil size={15} /> Editar desafio</button>
       <button type="button" className={styles.secondary} disabled={remove.isPending} onClick={() => confirmation.ask({
         title: 'Excluir este desafio?', description: 'A exclusão também remove as participações e as fotos deste desafio.',

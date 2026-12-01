@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ActivityIndicator, AppState, BackHandler, Button, Linking, Platform, Share, StatusBar, StyleSheet, Text, Vibration, View } from 'react-native'
 import { requireOptionalNativeModule } from 'expo'
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import Constants, { ExecutionEnvironment } from 'expo-constants'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { setStringAsync } from 'expo-clipboard'
@@ -10,7 +11,7 @@ import { openAuthSessionAsync } from 'expo-web-browser'
 import { CameraType, launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync, type ImagePickerAsset } from 'expo-image-picker'
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 import DomApp from './DomApp'
-import { CALENDAR_REDIRECT } from './device'
+import { CALENDAR_REDIRECT, type NavigationGlassBounds } from './device'
 import { allowsLocalDocument, resolveUpdateDocument } from './domDocument'
 
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient
@@ -103,6 +104,10 @@ function allowNavigation(url: string, updateDocument?: string) {
 }
 
 export default function NativeApp() {
+  const [glassAvailable] = useState(() => Platform.OS === 'ios' &&
+    !!requireOptionalNativeModule('ExpoGlassEffect') && isLiquidGlassAvailable())
+  const [glassBounds, setGlassBounds] = useState<NavigationGlassBounds | null>(null)
+  const reportGlass = useCallback(async (bounds: NavigationGlassBounds | null) => setGlassBounds(bounds), [])
   const [theme, setTheme] = useState<'light' | 'dark'>('dark')
   const [incomingLink, setIncomingLink] = useState({ url: '', sequence: 0 })
   const [canGoBack, setCanGoBack] = useState(false)
@@ -181,6 +186,7 @@ export default function NativeApp() {
           backRequest={backRequest}
           setCanGoBack={async (value) => setCanGoBack(value)}
           onDomReady={isPublishedPreview ? async () => setPreviewLoad('ready') : undefined}
+          setNavigationGlass={glassAvailable ? reportGlass : undefined}
           setTheme={async (value) => setTheme(value)}
           openAuth={openAuth}
           openLink={openLink}
@@ -192,6 +198,7 @@ export default function NativeApp() {
           takePhoto={takePhoto}
           pickPhoto={pickPhoto}
         />
+        {glassBounds && <NavigationGlass bounds={glassBounds} />}
         {isPublishedPreview && previewLoad !== 'ready' && (
           <View style={styles.previewStatus}>
             {previewLoad === 'loading' && <Text style={styles.brand}>Hebbian</Text>}
@@ -210,6 +217,20 @@ export default function NativeApp() {
       </SafeAreaView>
     </SafeAreaProvider>
   )
+}
+
+// The native highlight follows the HTML capsule. Clipping it to the rim keeps
+// the WebView's original icons crisp and leaves all interaction in the DOM.
+function NavigationGlass({ bounds }: { bounds: NavigationGlassBounds }) {
+  const rim = 5
+  return <View pointerEvents="none" accessibilityElementsHidden
+    style={{ position: 'absolute', top: bounds.y, left: bounds.x, width: bounds.width, height: bounds.height }}>
+    {[0, bounds.height - rim].map((offset) => <View key={offset}
+      style={{ position: 'absolute', top: offset, width: '100%', height: rim, overflow: 'hidden' }}>
+      <GlassView glassEffectStyle="clear" colorScheme="dark"
+        style={{ position: 'absolute', top: -offset, width: '100%', height: bounds.height, borderRadius: bounds.height / 2 }} />
+    </View>)}
+  </View>
 }
 
 const styles = StyleSheet.create({

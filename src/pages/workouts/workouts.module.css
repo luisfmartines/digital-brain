@@ -43,7 +43,7 @@
 .panel { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 
 /* Abas */
-.tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: var(--radius-md); background: var(--color-surface); }
+.tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-surface) var(--glass-opacity), transparent); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-highlight); }
 .tab, .tabOn { display: grid; place-items: center; min-height: 38px; padding: 8px 4px; text-align: center; border: 0; border-radius: 10px; background: transparent; color: var(--color-text-muted); font-size: 11px; font-weight: 700; cursor: pointer; }
 .tabOn { background: var(--color-surface-2); color: var(--color-text); }
 
@@ -200,7 +200,7 @@
 .ctrlRow label, .ctrlRow > div { display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: var(--color-text-muted); }
 .mini { width: 100%; padding: 9px 6px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface-2); color: var(--color-text); font-size: 14px; text-align: center; }
 .addExBtn { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 13px; border: 1px dashed var(--color-border); border-radius: var(--radius-md); background: transparent; color: var(--color-secondary); font-size: 12px; font-weight: 700; cursor: pointer; }
-.primary { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 15px; border: 0; border-radius: var(--radius-md); background: var(--color-surface-2); color: var(--color-text); font-weight: 700; cursor: pointer; box-shadow: var(--action-outline); }
+.primary { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 15px; border: 0; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-surface-2) var(--glass-opacity), transparent); color: var(--color-text); font-weight: 700; cursor: pointer; -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-highlight); }
 .primary:disabled { opacity: 0.5; }
 .cancel { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: transparent; color: var(--color-text-muted); font-weight: 600; cursor: pointer; }
 

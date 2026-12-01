@@ -11,7 +11,7 @@
 .page h2, .panel h2 { font-size: 16px; }
 .agenda h2, .dayGroup h3 { text-transform: capitalize; }
 .segmented, .panel, .dayGroup, .alert, .empty { border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
-.segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: var(--radius-md); }
+.segmented { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: var(--radius-md); background: color-mix(in srgb, var(--color-surface) var(--glass-opacity), transparent); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-highlight); }
 .segmented button, .soft, .primary, .danger {
   display: inline-flex; justify-content: center; align-items: center; gap: 7px; min-height: 36px; padding: 6px 12px;
   border: 0; border-radius: 10px; background: var(--color-surface-2); color: var(--color-text);
@@ -19,7 +19,7 @@
 }
 .segmented button { background: transparent; color: var(--color-text-muted); }
 .segmented button[aria-selected='true'], .soft[aria-pressed='true'] { background: var(--color-surface-2); color: var(--color-text); }
-.primary { min-height: 46px; font-size: 14px; background: var(--color-surface-2); color: var(--color-text); box-shadow: var(--action-outline); }
+.primary { min-height: 46px; font-size: 14px; background: color-mix(in srgb, var(--color-surface-2) var(--glass-opacity), transparent); color: var(--color-text); -webkit-backdrop-filter: var(--glass-filter); backdrop-filter: var(--glass-filter); box-shadow: var(--glass-highlight); }
 .danger { background: transparent; color: var(--color-danger); }
 .primary:disabled, .danger:disabled { opacity: .6; cursor: wait; }
 .panel, .dayGroup, .alert { display: grid; min-width: 0; gap: 10px; padding: 13px; }

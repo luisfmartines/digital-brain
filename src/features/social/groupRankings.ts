@@ -2,12 +2,14 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useAuth } from '../auth/useAuth'
 import { supabase } from '../../lib/supabase'
 
+export type RankingKind = 'community' | 'challenge'
+
 export type GroupRank = {
   user_id: string; display_name: string | null; username: string | null; avatar_url: string | null
   position: number; streak: number; active_days: number; today_photos?: number | null; period_photos?: number | null
 }
 
-export function useGroupRanking(kind: 'community' | 'challenge', target?: string) {
+export function useGroupRanking(kind: RankingKind, target?: string) {
   const { user } = useAuth()
   return useQuery({
     queryKey: ['social', 'group-ranking', kind, user?.id, target],
@@ -20,17 +22,29 @@ export function useGroupRanking(kind: 'community' | 'challenge', target?: string
   })
 }
 
-export function useCommunityRankingPage(target?: string) {
+export function useGroupRankingPage(kind: RankingKind, target: string) {
   const { user } = useAuth()
   return useInfiniteQuery({
-    queryKey: ['social', 'group-ranking', 'community-detail', user?.id, target],
+    queryKey: ['social', 'group-ranking', kind, user?.id, target, 'detail'],
     enabled: !!user && !!target,
     initialPageParam: 0,
     queryFn: async ({ pageParam, signal }) => {
-      const { data, error } = await supabase.rpc('community_streak_ranking_page', { target, page_offset: pageParam }).abortSignal(signal)
+      const { data, error } = await supabase.rpc(kind === 'community' ? 'community_streak_ranking_page' : 'challenge_photo_ranking_page', { target, page_offset: pageParam }).abortSignal(signal)
       if (error) throw error
       return (data ?? []) as GroupRank[]
     },
     getNextPageParam: (page, _pages, offset) => page.length === 30 ? offset + page.length : undefined,
   })
+}
+
+const calendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
+const monthName = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', month: 'long', year: 'numeric' })
+export const rankingMonth = () => {
+  const now = new Date()
+  const [year, month] = calendar.format(now).split('-').map(Number)
+  return { label: monthName.format(now), days: new Date(Date.UTC(year, month, 0)).getUTCDate() }
+}
+
+export function rankingPath(kind: RankingKind, id: string) {
+  return '/feed/' + (kind === 'community' ? 'communities/' : 'challenges/') + id
 }
