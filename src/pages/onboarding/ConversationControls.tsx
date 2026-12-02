@@ -205,6 +205,10 @@ function PlanQuestion({ step, answers, submit }: { step: 'waterMl' | 'plan'; ans
   const suggested = waterOnly ? healthPlanFor({ ...answers, waterMl: undefined, plan: undefined }).waterMl : undefined
   const [adjust, setAdjust] = useState(false)
   const [metrics, setMetrics] = useState(() => ({ ...original.nutrition, waterMl: original.waterMl }))
+  const editor = useRef<HTMLFormElement>(null)
+  useLayoutEffect(() => {
+    editor.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }, [adjust])
   return <div className={styles.controls}>
     {waterOnly ? <>
       {!adjust && <WaterGoalCard value={original.waterMl} suggested={answers.weight && original.waterMl !== suggested ? suggested : undefined} />}
@@ -215,7 +219,7 @@ function PlanQuestion({ step, answers, submit }: { step: 'waterMl' | 'plan'; ans
     {!adjust ? <div className={styles.actions}>
       <button type="button" className={styles.primary} onClick={() => submit(waterOnly ? original.waterMl : answers.plan ?? {})}>{waterOnly ? 'Ok, usar essa' : 'Usar este plano'}</button>
       <Skip label="Ajustar" action={() => setAdjust(true)} />
-    </div> : <form className={styles.controls} onSubmit={(event) => {
+    </div> : <form className={styles.controls} ref={editor} onSubmit={(event) => {
       event.preventDefault()
       submit(waterOnly ? metrics.waterMl : metrics)
     }}>

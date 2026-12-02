@@ -71,6 +71,7 @@ test('resumes onboarding, branches by modules and saves after creating the accou
   await button('Ajustar').click()
   const waterGoal = page.getByRole('spinbutton', { name: 'Água (L)' })
   await expect(waterGoal).toHaveValue('2.75')
+  await expect(button('Usar ajuste')).toBeInViewport()
   await button('Aumentar 250 ml').click()
   await expect(waterGoal).toHaveValue('3')
   await button('Diminuir 250 ml').click()
