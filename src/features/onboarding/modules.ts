@@ -1,4 +1,4 @@
-import { BrainCircuit, CalendarDays, CheckCircle2, Flame, Dumbbell, Wallet, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Flame, Dumbbell, Wallet, type LucideIcon } from 'lucide-react'
 
 export interface ModuleInfo {
   id: string
@@ -14,5 +14,4 @@ export const MODULES: ModuleInfo[] = [
   { id: 'workouts', title: 'Treinos e Hipertrofia', desc: 'Acompanhamento de esforço, volume e recuperação.', icon: Dumbbell },
   { id: 'finance', title: 'Finanças e Capital', desc: 'Fluxo de caixa, metas de economia e reserva.', icon: Wallet, badge: 'R$ BRL' },
   { id: 'calendar', title: 'Calendário e Agenda', desc: 'Organização do tempo e alinhamento com sua rotina.', icon: CalendarDays },
-  { id: 'assistant', title: 'Assistente Neural de IA', desc: 'Insights automáticos, síntese e resumo diário.', icon: BrainCircuit },
 ]

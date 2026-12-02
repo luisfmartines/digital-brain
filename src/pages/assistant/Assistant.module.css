@@ -1,17 +1,8 @@
-.page { display: flex; flex-direction: column; gap: 14px; padding-bottom: 150px; }
+.page { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 
-/* Cabeçalho do Neural */
-.hero {
-  display: flex; align-items: center; gap: 14px;
-  padding: 10px 14px; border-radius: var(--radius-lg);
-  background: var(--color-surface); border: 1px solid var(--color-border);
-}
-.mascot { width: clamp(68px, 21vw, 94px); aspect-ratio: 1; flex: none; }
-.heroText h1 { font-size: 17px; line-height: 1.1; }
-.heroText p { margin: 2px 0 0; font-size: 12px; color: var(--color-text-muted); }
 /* Conversa */
-.thread { display: flex; flex-direction: column; gap: 14px; }
-.empty { text-align: center; padding: 28px 8px 8px; }
+.thread { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
+.empty { padding: 12px 4px 8px; }
 .empty h2 { font-size: 20px; margin-bottom: 8px; }
 .empty p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--color-text-muted); }
 
@@ -82,17 +73,10 @@
 .spin { animation: spin 0.9s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.end { height: 1px; scroll-margin-bottom: 170px; }
+.end { height: 1px; }
 
 /* Campo de mensagem fixo, acima da barra inferior */
-.composerWrap {
-  position: fixed; z-index: 7; left: 50%; transform: translateX(-50%);
-  width: 100%; max-width: var(--app-width); box-sizing: border-box;
-  bottom: var(--nav-offset);
-  padding: 10px var(--page-gutter) 6px;
-  background: color-mix(in srgb, var(--color-bg) 94%, transparent);
-  backdrop-filter: blur(12px);
-}
+.composerWrap { flex: none; }
 .suggestions { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
 .suggestions::-webkit-scrollbar { display: none; }
 .suggestions button {
@@ -123,3 +107,7 @@
 .expenses small { color: var(--color-text-muted); }
 .deleteBtn { color: var(--color-danger); }
 .aiBubble .removalStatus { margin-top: 8px; color: var(--color-text-muted); }
+
+@media (prefers-reduced-motion: reduce) {
+  .typing i, .spin { animation: none; }
+}

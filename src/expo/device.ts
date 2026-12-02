@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react'
 import { IS_DOM } from 'expo/dom'
 import { Asset } from 'expo-asset'
 import icon from '../../public/icons/icon-192.png'
+import type { StepReading } from './nativeHealth'
 
 export const isNative = IS_DOM
 export const AUTH_REDIRECT = 'digitalbrain://auth'
@@ -16,6 +17,10 @@ interface DeviceActions {
   setNavigationGlass?: (bounds: NavigationGlassBounds | null) => Promise<void>
   isExpoGo: boolean
   foregroundSequence: number
+  isForeground?: boolean
+  reduceMotion?: boolean
+  readHealthSteps?: (start: string, end: string, prompt: boolean) => Promise<StepReading>
+  requestNotifications?: () => Promise<boolean>
   openAuth: (url: string, redirect: string) => Promise<string | null>
   openLink: (url: string) => Promise<void>
   shareText: (text: string, url?: string) => Promise<void>

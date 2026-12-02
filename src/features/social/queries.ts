@@ -1,5 +1,6 @@
 import type { SetType } from '../workouts/setTypes'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { PostKind } from './publishing'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../auth/useAuth'
 import { addDays, localDateStr } from '../../lib/date'
@@ -119,7 +120,9 @@ export interface FeedExercise {
 interface RawPost {
   id: string; user_id: string; caption: string | null; photo_url: string | null; created_at: string
   photo_urls?: string[]
-  post_kind?: 'meal' | null
+  post_kind?: Exclude<PostKind, 'workout'> | null
+  activity_name?: string | null
+  activity_value?: number | null
   shared_routine?: unknown
   workout: {
     id: string; name: string; started_at: string; ended_at: string | null; paused_seconds: number
@@ -134,13 +137,15 @@ export interface FeedComment {
 }
 export interface FeedPost {
   collaborators?: Profile[]
-  id: string; created_at: string; photo_url: string | null; caption: string | null; author?: Profile
+  id: string; userId: string; created_at: string; photo_url: string | null; caption: string | null; author?: Profile
   photo_urls?: string[]
   workout: {
     id: string; name: string; volume: number; minutes: number; xp?: number; top: { name: string; weight: number } | null
     category: ActivityCategory | null; distance: number | null
   } | null
-  kind?: 'meal' | null
+  kind?: Exclude<PostKind, 'workout'> | null
+  activityName?: string | null
+  activityValue?: number | null
   sharedRoutine?: SharedRoutine | null
   exercises?: FeedExercise[]
   likes: number; liked: boolean; comments: FeedComment[]
@@ -162,10 +167,11 @@ function readSharedRoutine(value: unknown): SharedRoutine | null {
 async function loadFeedPosts(viewer: string, { authorId, postId, scope }: { authorId?: string; postId?: string; scope?: FeedScope }) {
   const query = supabase
     .from('posts')
-    .select('id, user_id, caption, photo_url, photo_urls, created_at, post_kind, shared_routine, workout:workouts(id, name, started_at, ended_at, paused_seconds, activity_category, distance_km, workout_sets(exercise_id, exercise_order, weight_kg, reps, completed, is_warmup, exercise:exercises(*)))')
+    .select('id, user_id, caption, photo_url, photo_urls, created_at, post_kind, activity_name, activity_value, shared_routine, workout:workouts(id, name, started_at, ended_at, paused_seconds, activity_category, distance_km, workout_sets(exercise_id, exercise_order, weight_kg, reps, completed, is_warmup, exercise:exercises(*)))')
     .is('deleted_at', null)
   if (authorId) query.eq('user_id', authorId)
   if (postId) query.eq('id', postId)
+  else query.or('post_kind.is.null,post_kind.neq.steps')
   if (scope === 'explore') query.eq('discoverable', true)
   if (scope === 'training') query.eq('is_training_post', true)
   if (scope === 'friends') query.eq('in_friends_feed', true)
@@ -229,7 +235,10 @@ async function loadFeedPosts(viewer: string, { authorId, postId, scope }: { auth
       photo_url: photoUrl(p.photo_url),
       photo_urls: p.photo_urls?.map(photoUrl).filter((url): url is string => !!url),
       caption: p.caption,
+      userId: p.user_id,
       kind: p.post_kind,
+      activityName: p.activity_name,
+      activityValue: p.activity_value,
       sharedRoutine: readSharedRoutine(p.shared_routine),
       exercises: [...exercises.values()],
       author: people.get(p.user_id),

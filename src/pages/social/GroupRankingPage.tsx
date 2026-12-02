@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import Avatar from '../../components/ui/Avatar'
 import { useAuth } from '../../features/auth/useAuth'
 import { memberCount, useCommunity } from '../../features/social/communities'
-import { useChallenges } from '../../features/social/challenges'
+import { challengeRequirements, useChallenges } from '../../features/social/challenges'
 import { rankingMonth, rankingPath, useGroupRanking, useGroupRankingPage, type RankingKind } from '../../features/social/groupRankings'
 import { addDays, parseDate } from '../../lib/date'
 import styles from './Social.module.css'
@@ -29,8 +29,8 @@ function RankingDetails({ kind, id, context }: { kind: RankingKind; id: string; 
       <h2>{context.name}</h2>
       <p>{context.total} {unit} · {context.count} {context.count === 1 ? 'participante' : 'participantes'}</p>
       <p>{kind === 'community'
-        ? 'Um hábito, tarefa ou treino registrado conta como dia ativo. O ranking recomeça no dia 1.'
-        : 'Cada período conta quando você atinge a meta de fotos de treino do desafio.'}</p>
+        ? 'Um hábito, tarefa, treino, leitura ou estudo registrado conta como dia ativo. O ranking recomeça no dia 1.'
+        : 'Cada período conta quando você cumpre todas as metas do desafio para aquele período.'}</p>
     </section>
     {personal && <section className={styles.personalRank} aria-label="Sua posição">
       <Trophy size={22} aria-hidden="true" />
@@ -81,7 +81,7 @@ function ChallengeRanking({ id }: { id: string }) {
   if (query.isError) return <p role="alert">Não foi possível abrir o desafio. <button type="button" onClick={() => query.refetch()}>Tentar novamente</button></p>
   const challenge = query.data?.pages[0]?.find((item) => item.id === id)
   if (!challenge) return <p className={styles.empty}>Desafio indisponível.</p>
-  const weekly = challenge.workout_photo_cadence === 'week'
+  const weekly = challenge.workout_photo_cadence === 'week' && Object.keys(challengeRequirements(challenge)).length > 0
   const period = dateFormat.formatRange(parseDate(challenge.starts_on), addDays(parseDate(challenge.ends_on), -1))
   return <RankingDetails kind="challenge" id={id} context={{
     name: challenge.name, period, weekly, total: weekly ? Math.ceil(challenge.duration_days / 7) : challenge.duration_days,

@@ -2,6 +2,7 @@ import type { NeuralFinanceResult } from '../../../supabase/functions/_shared/ne
 import type { QueryClient } from '@tanstack/react-query'
 import { supabase } from '../../lib/supabase'
 import { reconcileWaterHabit } from '../water/queries'
+import { AI_NAME } from './aiName'
 
 export interface ChatMsg {
   role: 'user' | 'assistant'
@@ -33,7 +34,7 @@ export async function askNeural(messages: ChatMsg[]): Promise<NeuralReply> {
     body: { messages: messages.slice(-10), tzOffsetMinutes: new Date().getTimezoneOffset() },
   })
   if (error) {
-    let msg = 'Não consegui falar com o Neural agora. Tente de novo.'
+    let msg = `Não consegui falar com a ${AI_NAME} agora. Tente de novo.`
     try {
       const body = await (error as { context?: Response }).context?.json()
       if (body?.error) msg = body.error
@@ -47,9 +48,8 @@ export async function askNeural(messages: ChatMsg[]): Promise<NeuralReply> {
 
 // Atualiza as telas que mostram dados (o app usa cache do React Query)
 export function refreshAppData(qc: QueryClient) {
-  for (const key of ['home', 'tasks', 'habits', 'workouts', 'finance', 'calendar', 'routine']) {
-    qc.invalidateQueries({ queryKey: [key] })
-  }
+  return Promise.all(['home', 'tasks', 'habits', 'workouts', 'finance', 'calendar', 'routine']
+    .map((key) => qc.invalidateQueries({ queryKey: [key] })))
 }
 
 // Desfaz uma ação do Neural (apaga/arquiva o que ele criou)

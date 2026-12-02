@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { BookOpen, BrainCircuit, MoreHorizontal, Pencil, Play, Plus, Share2, Timer, TrendingUp } from 'lucide-react'
 import { localDateStr } from '../../lib/date'
+import { AI_NAME } from '../../features/assistant/aiName'
 import FloatingAction from '../../components/ui/FloatingAction'
 import ActionSheet from '../../components/ui/ActionSheet'
 import { useConfirmation } from '../../components/ui/useConfirmation'
@@ -116,8 +117,8 @@ export default function TrainingView() {
       {creating && <ActionSheet title="Adicionar treino" onClose={() => setCreating(false)} busy={start.isPending}>
         <Link to="/workouts/library" viewTransition><BookOpen size={21} /><span><strong>Biblioteca de treinos</strong></span></Link>
         <Link to="/workouts/routines/new" viewTransition><Pencil size={21} /><span><strong>Montar minha rotina</strong><small>Escolha os exercícios e as séries.</small></span></Link>
-        <Link to="/assistant" viewTransition state={{ prompt: 'Quero montar uma rotina de treino. Antes de criar, pergunte meu objetivo, experiência e quantos dias posso treinar.' }}>
-          <BrainCircuit size={21} /><span><strong>Montar com o Neural</strong><small>Monte uma rotina a partir do seu objetivo.</small></span>
+        <Link to="/?tally=open" viewTransition state={{ prompt: 'Quero montar uma rotina de treino. Antes de criar, pergunte meu objetivo, experiência e quantos dias posso treinar.' }}>
+          <BrainCircuit size={21} /><span><strong>Montar com a {AI_NAME}</strong><small>Monte uma rotina a partir do seu objetivo.</small></span>
         </Link>
         {active ? <Link to={'/workouts/active/' + active.id} viewTransition><Play size={21} /><span><strong>Retomar treino</strong><small>{active.name}</small></span></Link>
           : <button type="button" onClick={() => go()} disabled={start.isPending}><Timer size={21} /><span><strong>Iniciar treino vazio</strong><small>Adicione os exercícios durante o treino.</small></span></button>}

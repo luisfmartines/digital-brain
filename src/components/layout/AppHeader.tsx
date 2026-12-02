@@ -5,7 +5,9 @@ import { useProfile } from '../../features/profile/useProfile'
 import NotificationButton from './NotificationButton'
 import styles from './AppHeader.module.css'
 
-export default function AppHeader({ title, openMenu, menuOpen }: { title: string; openMenu: () => void; menuOpen: boolean }) {
+export default function AppHeader({ title, openMenu, menuOpen, notificationsOpen, onNotificationsChange }: {
+  title: string; openMenu: () => void; menuOpen: boolean; notificationsOpen: boolean; onNotificationsChange: (open: boolean) => void
+}) {
   const { data: profile } = useProfile()
   const navigate = useNavigate()
 
@@ -21,7 +23,7 @@ export default function AppHeader({ title, openMenu, menuOpen }: { title: string
         <button type="button" className={styles.iconBtn} onClick={() => navigate('/friends/add')} aria-label="Adicionar amigos">
           <UserPlus size={20} />
         </button>
-        <NotificationButton />
+        <NotificationButton open={notificationsOpen} setOpen={onNotificationsChange} />
         <button type="button" className={styles.avatarBtn} onClick={() => navigate('/profile')} aria-label="Perfil">
           <Avatar url={profile?.avatar_url} name={profile?.display_name} size={34} ring />
         </button>

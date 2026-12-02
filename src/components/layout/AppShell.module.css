@@ -1,10 +1,30 @@
-.shell { --drawer-width: min(78vw, 340px); display: flex; justify-content: center; width: 100%; min-width: 0; min-height: 100dvh; background: var(--color-bg); }
-.frame { width: 100%; max-width: var(--app-width); min-width: 0; min-height: 100dvh; overflow-x: clip; }
-.frame > :is(header, main, nav) { transition: translate 260ms cubic-bezier(.22, .8, .26, 1); }
-.frame[data-menu-open] > :is(header, main, nav) { translate: var(--drawer-width) 0; }
+.shell { --drawer-width: min(78vw, 340px); display: flex; justify-content: center; width: 100%; min-width: 0; min-height: 100dvh; touch-action: pan-y pinch-zoom; overflow-x: clip; background: var(--color-bg); }
+.frame {
+  --page-offset: calc(var(--menu-shift, 0px) + var(--page-drag, 0px));
+  width: 100%; max-width: var(--app-width); min-width: 0; min-height: 100dvh; overflow-x: clip;
+}
+.frame > :is(header, nav) { translate: var(--page-offset) 0; transition: translate 240ms cubic-bezier(.22, .8, .26, 1); }
+.frame > main { position: relative; left: var(--page-offset); transition: left 240ms cubic-bezier(.22, .8, .26, 1); }
+.frame > nav { z-index: 11; }
+.frame[data-menu-open] { --menu-shift: var(--drawer-width); }
+.shell[data-revealing-menu] .frame[data-menu-open] { --menu-shift: 0px; }
+.shell[data-page-settling] .frame > nav { translate: none; }
+.pagePreview {
+  position: fixed; z-index: 10; inset: 0 0 0 max(0px, calc((100% - var(--app-width)) / 2));
+  width: min(100%, var(--app-width)); overflow: hidden; pointer-events: none;
+  background: var(--color-bg);
+  translate: calc(100% + var(--page-drag, 0px)) 0;
+  transition: translate 240ms cubic-bezier(.22, .8, .26, 1);
+}
+.previewContent { padding: 8px var(--page-gutter); }
+.previewLoading { margin: 16px 0; color: var(--color-text-muted); }
+/* The live route takes over at its resting coordinates after the preview stops. */
+.shell:is([data-dragging], [data-page-handoff]) :is(.frame > header, .frame > main, .frame > nav, .pagePreview) { transition: none; }
+:global(body:has([aria-modal="true"])) .frame > nav { visibility: hidden; }
 
 /* Espaço extra no fim da página para o último item nunca ficar atrás dos botões */
 .content { min-width: 0; padding: 8px var(--page-gutter) calc(var(--fab-offset) + 24px); view-transition-name: app-page; }
+.content :is(main, section, div) { view-transition-name: none; }
 .contentFab { padding-bottom: calc(var(--fab-offset) + var(--fab-size) + 26px); }
 .contentFab2 { padding-bottom: calc(var(--fab-offset) + var(--fab-size) + 86px); }
 
@@ -43,7 +63,7 @@
 .calendarNotice a { color: var(--color-secondary); }
 .calendarNotice button { margin-left: auto; padding: 4px 8px; border: 0; background: transparent; cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
-  .frame > :is(header, main, nav) { transition: none; }
+  .frame > :is(header, main, nav), .pagePreview { transition: none; }
 }
 
 .neuralOpening { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; overflow: hidden; background: var(--color-bg); animation: neural-curtain 820ms ease both; }

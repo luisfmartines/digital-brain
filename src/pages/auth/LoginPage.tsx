@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight, AtSign, CheckCircle2, ChevronRight, Circle, Eye, EyeOff, Lock,
   LogIn, RefreshCw, ShieldCheck, User, UserPlus,
@@ -9,6 +9,7 @@ import { readExpoGoogleLogin, startExpoGoogleLogin, type GoogleAttempt } from '.
 import { PASSWORD_RULES, passwordStrength } from '../../features/auth/password'
 import { AUTH_REDIRECT, publicAppOrigin, useDevice } from '../../expo/device'
 import { handleAuthReturn } from '../../expo/authReturn'
+import { loadConversation, saveConversation, type ConversationDraft } from '../../features/onboarding/conversation'
 import styles from './LoginPage.module.css'
 
 type Mode = 'login' | 'signup'
@@ -29,8 +30,11 @@ function GoogleG() {
 
 export default function LoginPage() {
   const device = useDevice()
-  const [mode, setMode] = useState<Mode>('login')
-  const [name, setName] = useState('')
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const [draft] = useState(loadConversation)
+  const [mode, setMode] = useState<Mode>(() => params.get('mode') === 'signup' && draft.step === 'summary' ? 'signup' : 'login')
+  const [name, setName] = useState(draft.answers.name ?? '')
   const [usernameInput, setUsernameInput] = useState('')
   const username = usernameInput.normalize('NFC').toLocaleLowerCase('pt-BR')
   const [availability, setAvailability] = useState<{ name: string; ok: boolean } | null>(null)
@@ -107,10 +111,25 @@ export default function LoginPage() {
   const canSignup = strength.ok && userStatus === 'available'
 
   function switchMode(next: Mode) {
+    if (next === 'signup' && draft.step !== 'summary') {
+      void navigate('/onboarding')
+      return
+    }
+    if (next === 'login' && loadConversation().signup?.provider === 'google') rememberSignup(undefined)
     setMode(next)
     setGoogleAttempt(null)
     setError(null)
     setInfo(null)
+  }
+
+  function rememberSignup(signup: ConversationDraft['signup']) {
+    try {
+      saveConversation({ ...draft, signup })
+      return true
+    } catch {
+      setError('O aparelho não conseguiu guardar a configuração. Libere o armazenamento e tente novamente.')
+      return false
+    }
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -132,9 +151,11 @@ export default function LoginPage() {
 
     setBusy(true)
     if (!signup) {
+      if (loadConversation().signup?.provider === 'google') rememberSignup(undefined)
       const { error: authError } = await supabase.auth.signInWithPassword({ email, password })
       if (authError) setError(authError.message)
     } else {
+      if (!rememberSignup({ provider: 'email', email: email.trim().toLowerCase() })) { setBusy(false); return }
       const auth = device?.isExpoGo ? createBrowserEmailAuth() : supabase.auth
       const { data, error: authError } = await auth.signUp({
         email,
@@ -144,7 +165,7 @@ export default function LoginPage() {
           emailRedirectTo: device?.isExpoGo ? publicAppOrigin() : device ? `${AUTH_REDIRECT}/signup` : undefined,
         },
       })
-      if (authError) setError(authError.message)
+      if (authError) { rememberSignup(undefined); setError(authError.message) }
       else if (!data.session) setInfo('Conta criada! Confirme seu e-mail para entrar.')
       else if (device?.isExpoGo) {
         const { error } = await supabase.auth.setSession(data.session)
@@ -159,6 +180,8 @@ export default function LoginPage() {
     setInfo(null)
     setOauthBusy(true)
     try {
+      if (signup && !rememberSignup({ provider: 'google' })) return
+      if (!signup && loadConversation().signup?.provider === 'google') rememberSignup(undefined)
       if (device?.isExpoGo) {
         const attempt = await startExpoGoogleLogin(device.openLink)
         setGoogleAttempt(attempt)
@@ -174,8 +197,10 @@ export default function LoginPage() {
       if (device && data.url) {
         const result = await device.openAuth(data.url, redirectTo)
         if (result) await handleAuthReturn(new URL(result))
+        else if (signup) rememberSignup(undefined)
       }
     } catch (error) {
+      if (signup) rememberSignup(undefined)
       setError(error instanceof Error ? error.message : 'Não foi possível entrar com o Google.')
     } finally {
       setOauthBusy(false)
@@ -345,7 +370,7 @@ export default function LoginPage() {
           <ChevronRight size={16} />
         </button>
         {googleAttempt && <button className={styles.link} type="button" disabled={oauthBusy}
-          onClick={() => { setGoogleAttempt(null); setInfo(null) }}>Cancelar login com Google</button>}
+          onClick={() => { if (signup) rememberSignup(undefined); setGoogleAttempt(null); setInfo(null) }}>Cancelar login com Google</button>}
         {!signup && (
           <p className={styles.sync}><RefreshCw size={12} /> Sincroniza perfil e foto da conta Google automaticamente</p>
         )}
@@ -353,7 +378,7 @@ export default function LoginPage() {
         {signup ? (
           <>
             <p className={styles.already}>
-              Already have an account?{' '}
+              Já tem uma conta?{' '}
               <button type="button" className={styles.link} onClick={() => switchMode('login')}>Entrar</button>
             </p>
             <span className={styles.secure}><ShieldCheck size={12} /> Criptografado em trânsito e em repouso</span>

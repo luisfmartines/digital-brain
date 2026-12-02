@@ -4,6 +4,7 @@ import { useHabitsData } from '../../features/habits/queries'
 import { buildIndex, type Habit } from '../../features/habits/stats'
 import type { View } from './common.tsx'
 import HabitSheet from './HabitSheet'
+import WaterGoalDialog from './WaterGoalDialog'
 import CreateHabitDialog from './CreateHabitDialog'
 import { Flame as LaunchIcon } from 'lucide-react'
 import FloatingAction from '../../components/ui/FloatingAction'
@@ -46,6 +47,7 @@ export default function HabitsPage() {
       {view === 'weekly' && <WeeklyView {...props} onEdit={(h) => setEditingId(h.id)} />}
       {view === 'yearly' && <YearlyView {...props} />}
       {editing && <HabitSheet key={editing.id} habit={editing} onClose={closeSheet} />}
+      {!editing && requestedHabit === 'water' && <WaterGoalDialog onClose={closeSheet} />}
       <FloatingAction icon={LaunchIcon} label="Novo hábito" onClick={() => setCreating(true)} />
       {creating && <CreateHabitDialog close={() => setCreating(false)} />}
     </div>

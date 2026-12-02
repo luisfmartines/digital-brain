@@ -14,6 +14,7 @@ import { EVENT_CATEGORIES, TASK_CATEGORIES, eventCategory, taskCategory } from "
 import { createGoogleEvent, GoogleCalendarError } from "../_shared/googleCalendar.ts";
 import { financeTools, quickFinanceRequest, runFinanceTool } from "./finance.ts";
 import type { NeuralFinanceResult } from "../_shared/neuralFinanceTypes.ts";
+import { AI_NAME } from "../_shared/aiName.ts";
 import { findExercises, type Exercise } from "./exerciseSearch.ts";
 
 const CORS = {
@@ -421,7 +422,7 @@ async function runTool(call: Call, ctx: Ctx): Promise<Action> {
         })), { onConflict: "user_id,exercise_id", ignoreDuplicates: true });
         if (mediaError) throw mediaError;
       }
-      const nome = str(a.nome, 80) || "Treino do Neural";
+      const nome = str(a.nome, 80) || `Treino da ${AI_NAME}`;
       const { data: r, error } = await db.from("workout_routines").insert({
         name: nome, focus: str(a.foco, 60) || null, notes: str(a.observacoes, 500) || null, tags: ["neural"],
       }).select("id").single();
@@ -539,7 +540,7 @@ Deno.serve(async (req) => {
   const auth = req.headers.get("Authorization") ?? "";
   const db = sessionClient(auth);
   const { data: u, error: authError } = await db.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
-  if (authError || !u?.user) return json({ error: "Faça login para falar com o Neural." }, 401);
+  if (authError || !u?.user) return json({ error: `Faça login para falar com a ${AI_NAME}.` }, 401);
 
   // 2) Entrada
   let input: { messages?: Msg[]; tzOffsetMinutes?: number };
@@ -568,7 +569,7 @@ Deno.serve(async (req) => {
   const hb = await db.from("habits").select("id, name").is("deleted_at", null).is("archived_at", null).limit(60);
   const ctx: Ctx = { db, tz, userId: u.user.id, exercises: new Map(), habits: hb.data ?? [] };
 
-  const system = `Você é o Neural, assistente do Hebbian. Responda em português do Brasil, em até duas frases curtas. Diga somente o que resolve o pedido, sem introdução nem repetição dos cartões.
+  const system = `Você é a ${AI_NAME}, a assistente do Hebbian. Responda em português do Brasil, em até duas frases curtas. Diga somente o que resolve o pedido, sem introdução nem repetição dos cartões.
 
 Agora: ${tz.weekday}, ${tz.date} ${tz.time} (fuso ${tz.offStr}).
 
@@ -593,7 +594,7 @@ HÁBITOS DO USUÁRIO: ${ctx.habits.map((h) => h.name).join("; ") || "(nenhum)"}`
   let llm: LlmResult;
   try { llm = await askModels(system, msgs, TOOLS.filter((tool) => tool.name !== "criar_treino")); }
   catch {
-    if (!explicitWorkout) return json({ error: "O Neural está indisponível agora. Tente novamente em alguns minutos." }, 503);
+    if (!explicitWorkout) return json({ error: `A ${AI_NAME} está indisponível agora. Tente novamente em alguns minutos.` }, 503);
     llm = { text: "", calls: [], model: "" };
   }
 

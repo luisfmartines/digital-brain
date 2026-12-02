@@ -1,0 +1,85 @@
+.avatar {
+  --tally-ink: #1c260a;
+  --tally-body: #283319;
+  --tally-track: #536132;
+  --tally-face: #e4ff9f;
+  --tally-charge: var(--color-primary, #cbfc55);
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+}
+
+.motion, .svg { display: block; width: 100%; height: 100%; }
+.svg { overflow: visible; }
+.motion { transform-origin: 50% 85%; }
+.body { fill: var(--tally-body); stroke: var(--tally-ink); stroke-width: 2; }
+.rim { stroke: #9cb569; stroke-width: 1.4; stroke-linecap: round; }
+.track { stroke: var(--tally-track); }
+.ring { stroke: var(--tally-charge); opacity: var(--charge); transition: opacity 200ms ease; }
+.center { fill: var(--tally-face); }
+.face { transform: translate(var(--gaze-x, 0px), var(--gaze-y, 0px)); }
+.eyes { fill: var(--tally-ink); transform-box: fill-box; transform-origin: center; }
+.eyeLine, .mouth, .cheeks { stroke-linecap: round; }
+.eyeLine { stroke: var(--tally-ink); stroke-width: 2.8; }
+.mouth { stroke: var(--tally-ink); stroke-width: 2.3; }
+.cheeks { stroke: #9db553; stroke-width: 2; }
+.orbit { stroke: #f8ffdb; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 20 244; transform-origin: 50px 50px; }
+.shaft { fill: #f8ffdb; stroke: #f8ffdb; stroke-width: 2.5; stroke-linejoin: round; }
+.tip { fill: #f8ffdb; stroke: var(--tally-body); stroke-width: 1; stroke-linejoin: round; }
+.confetti { stroke: #f8ffdb; stroke-linecap: round; stroke-width: 2.8; opacity: 0; }
+.confetti path:nth-child(even) { stroke: var(--tally-charge); }
+.confetti path { transform-origin: center; transform-box: fill-box; }
+
+.avatar[data-state='idle'] .motion { animation: breathe 4.4s ease-in-out infinite; }
+.avatar[data-state='idle'] .eyes { animation: blink 5.5s ease-in-out infinite; }
+.avatar[data-state='happy'] .motion { animation: hop 490ms ease-out; }
+.avatar[data-state='happy'] .ring { animation: shine 650ms ease-out; }
+.avatar[data-state='thinking'] .face { transform: translate(var(--gaze-x, 1px), var(--gaze-y, -3px)); }
+.avatar[data-state='thinking'] .orbit { animation: orbit 3s linear infinite; }
+.avatar[data-state='working'] .eyes { transform: scaleY(.72); }
+.avatar[data-state='working'] .ring { animation: work 720ms ease-in-out var(--delay) infinite; }
+.avatar[data-state='celebrating'] .motion { animation: impact 680ms 210ms ease-out both; }
+.avatar[data-state='celebrating'] .arrow { animation: fly 320ms ease-in both; }
+.avatar[data-state='celebrating'] .ring { animation: fill-ring 300ms calc(230ms + var(--delay)) ease-out both; }
+.avatar[data-state='celebrating'] .confetti { animation: burst-opacity 460ms 290ms ease-out; }
+.avatar[data-state='celebrating'] .confetti path { animation: burst 460ms 290ms ease-out both; }
+.avatar[data-state='surprised'] .motion { animation: tremble 340ms ease-out; }
+.avatar[data-state='sleepy'] .motion { animation: breathe 8s ease-in-out infinite; }
+.avatar[data-state='sleepy'] .center, .avatar[data-state='sad'] .center { fill: #bbce83; }
+.avatar[data-state='sad'] .face { transform: translate(var(--gaze-x, 0px), var(--gaze-y, 3px)); }
+.avatar[data-state='sad'] .arrow { opacity: 0; animation: fall 560ms ease-in; }
+.avatar[data-state='attention'] .motion { animation: sway 10s ease-in-out infinite; }
+
+.avatar[data-paused='true'] * { animation-play-state: paused !important; transition: none; }
+
+@keyframes breathe { 50% { transform: scale(1.025, 1.035); } }
+@keyframes blink { 0%, 44%, 48%, 100% { transform: scaleY(1); } 46% { transform: scaleY(.12); } }
+@keyframes hop { 35% { transform: translateY(-8%) scale(1.035, 1.04); } }
+@keyframes shine { 42% { opacity: 1; filter: drop-shadow(0 0 3px #cbfc55aa); } }
+@keyframes orbit { to { transform: rotate(360deg); } }
+@keyframes work { 30% { opacity: 1; } }
+@keyframes fill-ring { from { opacity: 0; } }
+@keyframes fly { from { transform: translate(38px, -35px); opacity: 0; } 35% { opacity: 1; } }
+@keyframes impact {
+  15% { transform: scale(1.11, .88); }
+  41% { transform: translateY(-10%) scale(.95, 1.09); }
+  68% { transform: scale(1.04, .96); }
+}
+@keyframes burst-opacity { 0%, 24% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes burst { to { transform: translate(var(--confetti-x), var(--confetti-y)) rotate(var(--confetti-angle)); } }
+@keyframes tremble { 22% { transform: rotate(-4deg); } 47% { transform: rotate(4deg); } 72% { transform: rotate(-2deg); } }
+@keyframes fall { 0% { opacity: 1; } 100% { transform: translate(10px, 45px) rotate(26deg); opacity: 0; } }
+@keyframes sway {
+  0%, 18%, 100% { transform: rotate(0); }
+  4% { transform: rotate(-7deg); }
+  8% { transform: rotate(5deg); }
+  12% { transform: rotate(-2deg); }
+}
+
+.avatar[data-reduced-motion='true'] * { animation: none !important; transition: none !important; }
+.avatar[data-reduced-motion='true'] .face { --gaze-x: initial !important; --gaze-y: initial !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar * { animation: none !important; transition: none !important; }
+  .avatar .face { --gaze-x: initial !important; --gaze-y: initial !important; }
+}

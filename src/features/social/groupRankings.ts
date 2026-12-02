@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useAuth } from '../auth/useAuth'
+import type { PostKind } from './publishing'
 import { supabase } from '../../lib/supabase'
 
 export type RankingKind = 'community' | 'challenge'
@@ -7,6 +8,9 @@ export type RankingKind = 'community' | 'challenge'
 export type GroupRank = {
   user_id: string; display_name: string | null; username: string | null; avatar_url: string | null
   position: number; streak: number; active_days: number; today_photos?: number | null; period_photos?: number | null
+  period_progress?: Partial<Record<PostKind, number>> | null
+  steps_today?: number | null
+  completed_days?: number | null
 }
 
 export function useGroupRanking(kind: RankingKind, target?: string) {

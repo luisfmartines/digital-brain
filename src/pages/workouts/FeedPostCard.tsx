@@ -1,11 +1,15 @@
 import { useState, type CSSProperties } from 'react'
-import { Heart, MessageCircle, Share2, Sparkles, Utensils } from 'lucide-react'
+import { Ellipsis, Heart, MessageCircle, Share2, Sparkles, Trash2 } from 'lucide-react'
 import { Link, useNavigate } from 'react-router-dom'
 import Avatar from '../../components/ui/Avatar'
 import { activityAppearance } from '../../components/ui/activityAppearance'
 import ActionSheet from '../../components/ui/ActionSheet'
+import { useConfirmation } from '../../components/ui/useConfirmation'
+import { postIcons } from '../../components/ui/postAppearance'
+import appearance from '../../components/ui/PostAppearance.module.css'
 import { useDevice } from '../../expo/device'
 import { useToggleLike, type FeedExercise, type FeedPost } from '../../features/social/queries'
+import { POST_LABELS, useDeleteActivityPost } from '../../features/social/publishing'
 import { ago, fmtNum } from '../../features/workouts/utils'
 import { formatDistance } from '../../features/workouts/activities'
 import TrainingExerciseThumbnail from './TrainingExerciseThumbnail'
@@ -27,7 +31,8 @@ export default function PostCard({ post, userId }: { post: FeedPost; userId: str
   const w = post.workout
   const routine = post.sharedRoutine
   const exercises: FeedExercise[] = routine?.exercises ?? post.exercises ?? []
-  const title = routine?.name ?? w?.name
+  const title = routine?.name ?? w?.name ?? post.activityName
+  const PostIcon = post.kind ? postIcons[post.kind] : undefined
   const category = routine ? 'Musculação' : w?.category ?? (w ? 'Musculação' : null)
   const [CategoryIcon, categoryColor] = activityAppearance(category ?? 'Outro')
   const categoryStyle = { '--activity-color': categoryColor } as CSSProperties
@@ -40,7 +45,8 @@ export default function PostCard({ post, userId }: { post: FeedPost; userId: str
   async function share() {
     const author = post.author?.display_name ?? 'Um amigo'
     const msg = post.caption ? author + ' · ' + post.caption
-      : routine ? author + ' compartilhou ' + routine.name + ' no Hebbian.' : w ? `${author} concluiu ${w.name} no Hebbian.` : `${author} compartilhou uma foto no Hebbian.`
+      : routine ? author + ' compartilhou ' + routine.name + ' no Hebbian.' : post.kind ? [author, POST_LABELS[post.kind], post.activityName, post.activityValue == null ? null : post.activityValue + (post.kind === 'steps' ? ' passos' : ' min')].filter(Boolean).join(' · ')
+        : w ? `${author} concluiu ${w.name} no Hebbian.` : `${author} compartilhou uma foto no Hebbian.`
     if (device || navigator.share) {
       try {
         if (device) await device.shareText(msg)
@@ -73,9 +79,11 @@ export default function PostCard({ post, userId }: { post: FeedPost; userId: str
           {group && <small>Treino em conjunto</small>}
           <small>{ago(post.created_at)}</small>
         </div>
+        {post.userId === userId && (post.kind === 'study' || post.kind === 'reading') &&
+          <ActivityPostActions id={post.id} kind={post.kind} />}
         {xp > 0 && <span className={feedStyles.xp}><Sparkles size={14} aria-hidden="true" /> +{fmtNum(xp)} XP</span>}
       </div>
-      {post.kind === 'meal' && <div className={feedStyles.mealLabel}><Utensils size={15} aria-hidden="true" /> Refeição</div>}
+      {post.kind && PostIcon && <div className={feedStyles.mealLabel + ' ' + appearance.accent} data-kind={post.kind}><PostIcon size={15} aria-hidden="true" /> {POST_LABELS[post.kind]}</div>}
       {title && <header className={feedStyles.heading}>
         {category === title && !routine ? (
           <h2 className={feedStyles.category} style={categoryStyle}><CategoryIcon size={14} aria-hidden="true" /> {title}</h2>
@@ -85,6 +93,10 @@ export default function PostCard({ post, userId }: { post: FeedPost; userId: str
         </>}
       </header>}
       {post.caption && <p className={feedStyles.caption}>{post.caption}</p>}
+      {post.activityValue != null && <dl className={feedStyles.metrics}>
+        {post.kind === 'steps' ? <div><dt>Total</dt><dd>{fmtNum(post.activityValue)} passos</dd></div>
+          : <div><dt>Tempo</dt><dd>{post.activityValue} min</dd></div>}
+      </dl>}
       {w && (w.minutes > 0 || w.volume > 0 || w.distance != null) && <dl className={feedStyles.metrics}>
         {w.minutes > 0 && <div><dt>Tempo</dt><dd>{w.minutes >= 60 ? Math.floor(w.minutes / 60) + 'h ' : ''}{w.minutes % 60}min</dd></div>}
         {w.volume > 0 && <div><dt>Volume</dt><dd>{fmtNum(w.volume)} kg</dd></div>}
@@ -125,4 +137,31 @@ export default function PostCard({ post, userId }: { post: FeedPost; userId: str
       </ActionSheet>}
     </li>
   )
+}
+
+
+function ActivityPostActions({ id, kind }: { id: string; kind: 'study' | 'reading' }) {
+  const [open, setOpen] = useState(false)
+  const confirmation = useConfirmation()
+  const remove = useDeleteActivityPost()
+  const label = POST_LABELS[kind].toLowerCase()
+
+  return <>
+    <button className={feedStyles.postMenu} type="button" aria-label={'Opções de ' + label} aria-haspopup="dialog"
+      disabled={remove.isPending} onClick={() => setOpen(true)}><Ellipsis size={20} /></button>
+    {open && <ActionSheet title={'Opções de ' + label} onClose={() => setOpen(false)}>
+      <button type="button" onClick={() => {
+        setOpen(false)
+        confirmation.ask({
+          title: 'Excluir publicação de ' + label + '?',
+          description: 'Esta publicação deixará de contar para suas sequências e metas de desafios.',
+          confirmLabel: 'Excluir publicação',
+          danger: true,
+          onConfirm: () => remove.mutate(id),
+        })
+      }}><Trash2 size={17} /> Excluir {label}</button>
+    </ActionSheet>}
+    {confirmation.dialog}
+    {remove.isError && <small role="alert" className={feedStyles.postError}>{remove.error.message}</small>}
+  </>
 }

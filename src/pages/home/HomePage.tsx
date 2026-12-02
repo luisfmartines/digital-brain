@@ -6,6 +6,8 @@ import {
 } from 'lucide-react'
 import { completionPercent } from '../../features/home/completion'
 import { useProfile } from '../../features/profile/useProfile'
+import { useAuth } from '../../features/auth/useAuth'
+import HomeTally from './HomeTally'
 import {
   useMonthFinance, useTasksSummary, useTodayHabits, useToggleHabit, useWorkoutsToday,
 } from '../../features/home/queries'
@@ -31,6 +33,7 @@ function taskLine(t: { due_at: string | null; notes: string | null }) {
 interface HeroRow { key: string; icon: LucideIcon; label: string; text: string; ratio: number; counts: boolean; action?: ReactNode; to?: string }
 
 function Overview() {
+  const { user } = useAuth()
   const { data: profile } = useProfile()
   const tasks = useTasksSummary()
   const habits = useTodayHabits()
@@ -38,7 +41,8 @@ function Overview() {
   const finance = useMonthFinance(profile?.enabled_modules?.includes('finance') === true && !profile.hide_finances)
   const water = useWater()
   const addWater = useAddWater()
-  const workoutsToday = useWorkoutsToday().data ?? 0
+  const workoutSummary = useWorkoutsToday()
+  const workoutsToday = workoutSummary.data ?? 0
   const routines = useRoutines().data ?? []
   const last = useLastPerformed().data ?? {}
   const startWorkout = useStartWorkout()
@@ -74,6 +78,8 @@ function Overview() {
   })
   if (has('workouts')) rows.push({ key: 'workout', icon: Dumbbell, label: 'Treino', text: `${Math.min(workoutsToday, 1)}/1 treino`, ratio: Math.min(workoutsToday, 1), counts: true })
   const overall = completionPercent(rows.filter((row) => row.counts).map((row) => row.ratio))
+  const progressReady = water.isSuccess && (!has('tasks') || tasks.isSuccess)
+    && (!has('habits') || habits.isSuccess) && (!has('workouts') || workoutSummary.isSuccess)
 
   // Rotina "pronta hoje": a que você treinou há mais tempo
   const ready = [...routines].sort((a, b) => (last[a.id] ?? '').localeCompare(last[b.id] ?? ''))[0]
@@ -211,6 +217,8 @@ function Overview() {
         <Posts />
       </section>
       <MonthlySummary />
+      {user && <HomeTally key={user.id} userId={user.id} progress={overall / 100}
+        completed={progressReady ? rows.filter((row) => row.counts && row.ratio >= 1).map((row) => row.key).join(',') : null} />}
     </>
   )
 }

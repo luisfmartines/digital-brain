@@ -1,23 +1,30 @@
 import { useState, type FormEvent } from 'react'
-import { ArrowLeft, CalendarDays, Camera, Check, Footprints, Pencil, Share2, Trash2, Trophy, UsersRound, Utensils } from 'lucide-react'
+import { ArrowLeft, CalendarDays, Camera, Check, Pencil, Newspaper, Share2, Trash2, Trophy, UsersRound } from 'lucide-react'
 import FloatingAction from '../../components/ui/FloatingAction'
 import { useConfirmation } from '../../components/ui/useConfirmation'
-import { MAX_PHOTOS } from '../../features/social/publishing'
+import { MAX_PHOTOS, POST_LABELS, type PostKind } from '../../features/social/publishing'
 import { AddSocialPhoto, PhotoPreview } from './SocialPhotos'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useBackNavigation } from '../../hooks/useBackNavigation'
 import Dialog from '../../components/ui/Dialog'
+import { postIcons } from '../../components/ui/postAppearance'
+import appearance from '../../components/ui/PostAppearance.module.css'
 import { addDays, localDateStr, parseDate } from '../../lib/date'
-import { useChallengeMembership, useChallenges, useSaveChallenge, useDeleteChallenge, type Challenge } from '../../features/social/challenges'
+import { useChallengeMembership, useChallenges, useSaveChallenge, useDeleteChallenge, CHALLENGE_CATEGORIES, challengeRequirements, type Challenge, type ChallengeRequirements } from '../../features/social/challenges'
 import { useAuth } from '../../features/auth/useAuth'
 import { useGroupRanking } from '../../features/social/groupRankings'
+import { challengeCalendar, useChallengeHealth } from '../../features/social/challengeHealth'
 import { publicAppOrigin, useDevice } from '../../expo/device'
+import PostComposer from './PostComposer'
 import GroupRanking from './GroupRanking'
 import styles from './Social.module.css'
 import workouts from '../workouts/workouts.module.css'
 
+const categories = Object.keys(CHALLENGE_CATEGORIES) as PostKind[]
+
 const formatDate = (day: Date) => day.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
-const challengeCalendar = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' })
+const number = new Intl.NumberFormat('pt-BR')
+const maxSteps = 2_147_483_647
 
 function ChallengeForm({ existing, close }: { existing?: Challenge; close: () => void }) {
   const [id] = useState(() => existing?.id ?? crypto.randomUUID())
@@ -26,7 +33,8 @@ function ChallengeForm({ existing, close }: { existing?: Challenge; close: () =>
   const today = challengeCalendar.format(new Date())
   const [startsOn, setStartsOn] = useState(existing?.starts_on ?? today)
   const [duration, setDuration] = useState(String(existing?.duration_days ?? 30))
-  const [photoGoal, setPhotoGoal] = useState(String(existing?.workout_photo_goal ?? 1))
+  const [requirements, setRequirements] = useState(() => challengeRequirements(existing))
+  const [steps, setSteps] = useState(existing?.steps_per_day ? String(existing.steps_per_day) : '')
   const [cadence, setCadence] = useState<'day' | 'week'>(existing?.workout_photo_cadence ?? 'day')
   const [keptPhotos, setKeptPhotos] = useState(existing?.photo_urls ?? [])
   const [photos, setPhotos] = useState<{ id: string; file: File }[]>([])
@@ -34,14 +42,19 @@ function ChallengeForm({ existing, close }: { existing?: Challenge; close: () =>
   const create = useSaveChallenge(existing)
   const busy = create.isPending || picking
   const days = Number(duration)
-  const goal = Number(photoGoal)
-  const validGoal = Number.isInteger(goal) && goal >= 1 && goal <= (cadence === 'week' ? 21 : 3)
-  const valid = validGoal && name.trim().length >= 2 && !!startsOn && Number.isInteger(days) && days >= 1 && days <= 365
+  const maxPhotos = cadence === 'week' ? 21 : 3
+  const validGoals = Object.values(requirements).every((rule) =>
+    !rule || (Number.isInteger(rule.goal) && rule.goal >= 0 && rule.goal <= (rule.mode === 'photo' ? maxPhotos : 2147483647)))
+  const stepsGoal = Number(steps)
+  const valid = validGoals && Number.isInteger(stepsGoal) && stepsGoal >= 0 && stepsGoal <= maxSteps
+    && name.trim().length >= 2 && !!startsOn && Number.isInteger(days) && days >= 1 && days <= 365
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!valid || busy) return
-    create.mutate({ id, name: name.trim(), description: description.trim(), starts_on: startsOn, duration_days: days, workout_photo_goal: goal, workout_photo_cadence: cadence, keptPhotos, photos: photos.map(({ file }) => file) }, { onSuccess: close })
+    const enabled: ChallengeRequirements = Object.fromEntries(Object.entries(requirements).filter(([, rule]) => rule && rule.goal > 0))
+    create.mutate({ id, name: name.trim(), description: description.trim(), starts_on: startsOn, duration_days: days, requirements: enabled,
+      steps_per_day: stepsGoal, workout_photo_cadence: cadence, keptPhotos, photos: photos.map(({ file }) => file) }, { onSuccess: close })
   }
 
   return (
@@ -66,26 +79,50 @@ function ChallengeForm({ existing, close }: { existing?: Challenge; close: () =>
           {keptPhotos.length + photos.length < MAX_PHOTOS && <AddSocialPhoto label="Adicionar foto" disabled={busy} onPicking={setPicking}
             onAdd={(file) => setPhotos((current) => [...current, { id: crypto.randomUUID(), file }])} />}
           <fieldset className={styles.goalPicker}>
-            <legend>Frequência da meta de fotos de treino</legend>
+            <legend>Frequência das metas</legend>
             <div className={styles.cadenceOptions}>{(['day', 'week'] as const).map((period) => <label key={period} className={styles.goalOption}>
-              <input type="radio" name="workout-photo-cadence" checked={cadence === period} onChange={() => {
-                setCadence(period)
-                if (period === 'day' && !(goal >= 1 && goal <= 3)) setPhotoGoal('1')
-              }} />
+              <input type="radio" name="challenge-cadence" checked={cadence === period} onChange={() => setCadence(period)} />
               <CalendarDays size={18} aria-hidden="true" /> {period === 'day' ? 'Por dia' : 'Por semana'}
             </label>)}</div>
           </fieldset>
           <fieldset className={styles.goalPicker}>
-            <legend>{cadence === 'day' ? 'Meta de fotos de treino por dia' : 'Meta de fotos de treino por semana'}</legend>
-            {cadence === 'week' && <label>Fotos de treino por semana<input type="number" min={1} max={21} required
-              value={photoGoal} onChange={(event) => setPhotoGoal(event.target.value)} /></label>}
-            {cadence === 'day' && <div>{[1, 2, 3].map((amount) => <label key={amount} className={styles.goalOption}>
-              <input type="radio" name="workout-photo-goal" checked={goal === amount} onChange={() => setPhotoGoal(String(amount))} />
-              <Camera size={18} aria-hidden="true" />
-              {amount} {amount === 1 ? 'foto' : 'fotos'}
-            </label>)}</div>}
+            <legend>O que conta no desafio</legend>
+            <p className={styles.muted}>Escolha os registros exigidos por período. Uma meta de 0 desativa a categoria.</p>
+            <div className={styles.requirements}>
+              {categories.filter((kind) => kind !== 'steps' || existing?.requirements?.steps).map((kind) => {
+                const rule = requirements[kind]
+                const label = CHALLENGE_CATEGORIES[kind]
+                const Icon = postIcons[kind]
+                const countLabel = (rule?.mode === 'photo' ? 'Fotos de ' : 'Posts de ') + POST_LABELS[kind].toLowerCase()
+                return <fieldset key={kind} className={styles.requirementCard + ' ' + appearance.accent} data-kind={kind}>
+                  <legend><span><Icon size={17} aria-hidden="true" /></span>{label}</legend>
+                  <div className={styles.requirementModes}>
+                    {([
+                      ['off', 'Sem meta', null], ['post', 'Posts', Newspaper], ['photo', 'Fotos', Camera],
+                    ] as const).map(([mode, name, ModeIcon]) => <label key={mode}>
+                      <input type="radio" name={kind + '-requirement'} checked={(rule?.mode ?? 'off') === mode}
+                        onChange={() => setRequirements((current) => ({ ...current, [kind]: mode === 'off' ? undefined : { mode, goal: 1 } }))} />
+                      {ModeIcon && <ModeIcon size={14} aria-hidden="true" />}{name}
+                    </label>)}
+                  </div>
+                  {rule && <label className={styles.requirementCount}>{countLabel}
+                    <small>{rule.mode === 'post' ? 'Foto opcional' : 'Fotos obrigatórias'}</small>
+                    <input type="number" required min={0} max={rule.mode === 'photo' ? maxPhotos : 2147483647} step={1}
+                      aria-label={countLabel} value={Number.isNaN(rule.goal) ? '' : rule.goal}
+                      onChange={(event) => setRequirements((current) => ({ ...current, [kind]: { mode: rule.mode, goal: event.target.valueAsNumber } }))} />
+                  </label>}
+                </fieldset>
+              })}
+              <fieldset className={styles.requirementCard + ' ' + appearance.accent} data-kind="steps">
+                <legend><span><postIcons.steps size={17} aria-hidden="true" /></span>Passos por dia</legend>
+                <label className={styles.requirementCount}>Meta diária de passos
+                  <small>Deixe em branco ou informe 0 para desativar.</small>
+                  <input type="number" inputMode="numeric" min={0} max={maxSteps} step={1} value={steps}
+                    onChange={(event) => setSteps(event.currentTarget.value)} />
+                </label>
+              </fieldset>
+            </div>
           </fieldset>
-          <IllustrativeGoals />
         </fieldset>
         {create.isError && <p className={styles.error} role="alert">{create.error.message}</p>}
         <button className={styles.primary} type="submit" disabled={busy || !valid}>
@@ -96,19 +133,12 @@ function ChallengeForm({ existing, close }: { existing?: Challenge; close: () =>
   )
 }
 
-function IllustrativeGoals() {
-  return <div className={styles.illustrativeGoals} aria-label="Metas em breve">
-    <div className={styles.goalProgress}><span><Footprints size={18} aria-hidden="true" /> Passos</span><small>Em breve</small></div>
-    <div className={styles.goalProgress}><span><Utensils size={18} aria-hidden="true" /> Fotos de refeição</span><small>Em breve</small></div>
-  </div>
-}
-
 function ChallengeCover({ challenge }: { challenge: Challenge }) {
   const today = parseDate(challengeCalendar.format(new Date()))
   const start = parseDate(challenge.starts_on)
   const photos = challenge.photo_urls ?? []
   const day = Math.round((today.getTime() - start.getTime()) / 86400000) + 1
-  const phase = day < 1 ? 'Em breve' : challenge.closed ? 'Encerrado' : 'Dia ' + day + ' de ' + challenge.duration_days
+  const phase = day < 1 ? 'Em breve' : challenge.closed ? 'Encerrado' : `Dia ${number.format(day)} de ${number.format(challenge.duration_days)}`
   return <div className={styles.challengeCover}>
     {photos[0] ? <img src={photos[0]} alt="Capa do desafio" loading="lazy" /> : <Trophy size={42} aria-hidden="true" />}
     <span><Trophy size={14} aria-hidden="true" /> {phase}</span>
@@ -119,8 +149,88 @@ function ChallengeMeta({ challenge }: { challenge: Challenge }) {
   const range = formatDate(parseDate(challenge.starts_on)) + ' a ' + formatDate(addDays(parseDate(challenge.ends_on), -1))
   return <div className={styles.challengeMeta}>
     <span><CalendarDays size={15} /> {range}</span>
-    <span><UsersRound size={15} /> {challenge.participant_count} {challenge.participant_count === 1 ? 'participante' : 'participantes'}</span>
+    <span><UsersRound size={15} /> {number.format(challenge.participant_count)} {challenge.participant_count === 1 ? 'participante' : 'participantes'}</span>
   </div>
+}
+
+type PersonalProgress = Challenge['personal_progress']
+
+function MembershipStatus({ personal }: { personal: PersonalProgress }) {
+  return <span className={styles.memberStatus}><Check size={17} /> Você está participando{personal ? ` · ${number.format(personal.position)}º lugar` : ''}</span>
+}
+
+const requirementLabels: Record<PostKind, string> = {
+  workout: 'treino', meal: 'dieta', reading: 'leitura', study: 'estudo', steps: 'passos',
+}
+
+function ChallengeGoals({ challenge, personal, detail, onCompose }: {
+  challenge: Challenge; personal: PersonalProgress; detail?: boolean; onCompose?: (kind: PostKind) => void
+}) {
+  const requirements = challengeRequirements(challenge)
+  const tracked = categories.filter((kind) => (requirements[kind]?.goal ?? 0) > 0)
+  const weekly = challenge.workout_photo_cadence === 'week' && tracked.length > 0
+  const stepsGoal = challenge.steps_per_day ?? 0
+  const elapsed = challengeCalendar.format(new Date()) >= challenge.starts_on && !challenge.closed
+  const daysDone = personal?.completed_days ?? (!weekly ? personal?.active_days : undefined) ?? 0
+  const stepsDone = personal?.steps_today ?? 0
+  const stepsLabel = number.format(stepsDone) + ' / ' + number.format(stepsGoal)
+  const Heading = detail ? 'h2' : 'h3'
+
+  function postRequirements() {
+    return tracked.map((kind) => {
+      const { mode, goal } = requirements[kind]!
+      const Icon = postIcons[kind]
+      const count = personal?.period_progress?.[kind] ??
+        (kind === 'workout' && mode === 'photo' ? personal?.period_photos ?? personal?.today_photos : null) ?? 0
+      const label = (mode === 'photo' ? 'Foto de ' : 'Post de ') + requirementLabels[kind]
+      return <div key={kind} className={styles.requirementProgress}>
+        <div className={styles.goalProgress}><span><Icon size={17} aria-hidden="true" /> {label}</span>
+          <strong>{number.format(Math.min(count, goal))}/{number.format(goal)}</strong>
+        </div>
+        {detail && personal && <progress value={Math.min(count, goal)} max={goal} aria-label={`Progresso de ${CHALLENGE_CATEGORIES[kind]}`} />}
+        {onCompose && elapsed && challenge.joined && <button type="button" className={styles.secondary} onClick={() => onCompose(kind)}>
+          {mode === 'photo' ? 'Enviar foto de ' : 'Publicar '}{POST_LABELS[kind].toLowerCase()}
+        </button>}
+      </div>
+    })
+  }
+
+  return <>
+    <section className={detail ? styles.challengeGoals : styles.cardGoals}>
+      <header><Heading>{detail ? 'Metas de hoje' : 'Hoje'}</Heading>
+        {challenge.joined && ((!weekly && tracked.length > 0) || stepsGoal > 0) &&
+          <small>{number.format(daysDone)}/{number.format(challenge.duration_days)} dias</small>}
+      </header>
+      {!weekly && postRequirements()}
+      {stepsGoal > 0 && <div className={styles.requirementProgress}>
+        <div className={styles.goalProgress}><span><postIcons.steps size={17} aria-hidden="true" /> Passos</span><strong>{stepsLabel}</strong></div>
+        <progress value={Math.min(stepsDone, stepsGoal)} max={stepsGoal} aria-label="Progresso de passos" aria-valuetext={stepsLabel} />
+      </div>}
+      {(weekly || !tracked.length) && !stepsGoal && <p>Sem metas diárias.</p>}
+    </section>
+    {weekly && <section className={detail ? styles.challengeGoals : styles.cardGoals}>
+      <header><Heading>Esta semana</Heading>
+        {challenge.joined && <small>{number.format(personal?.active_days ?? 0)}/{number.format(Math.ceil(challenge.duration_days / 7))} semanas</small>}
+      </header>
+      {postRequirements()}
+    </section>}
+  </>
+}
+
+function ConnectChallengeHealth({ pendingMembership }: { pendingMembership: boolean }) {
+  const { supported, consent, sync, connect, status } = useChallengeHealth()
+  if (status === 'ok' || (consent && (sync.isLoading || status === 'idle'))) return null
+  return <section className={styles.challengeGoals} aria-label="Conexão com o app Saúde">
+    <h2>Conecte o app Saúde</h2>
+    <p>Seus passos entram no desafio automaticamente.</p>
+    {!supported && <p>Abra o desafio no app Hebbian instalado no Android ou iPhone para conectar.</p>}
+    {status === 'permission' && <p>Permita a leitura de passos para sincronizar o desafio.</p>}
+    {status === 'no-data' && <p>Nenhum passo disponível. Confira se o Hebbian tem acesso aos passos no app Saúde.</p>}
+    {supported && status === 'unavailable' && <p>Verifique se o Health Connect ou o app Saúde está disponível neste aparelho.</p>}
+    {(sync.isError || connect.isError) && <p role="alert">Não foi possível sincronizar os passos. Tente novamente.</p>}
+    <button type="button" className={styles.secondary} disabled={!supported || connect.isPending || pendingMembership}
+      onClick={() => connect.mutate()}>{connect.isPending ? 'Conectando…' : 'Conectar app Saúde'}</button>
+  </section>
 }
 
 function ChallengeCard({ challenge, featured }: { challenge: Challenge; featured: boolean }) {
@@ -130,7 +240,8 @@ function ChallengeCard({ challenge, featured }: { challenge: Challenge; featured
       <div className={styles.challengeBody}>
         <h2>{challenge.name}</h2>
         <ChallengeMeta challenge={challenge} />
-        {challenge.joined && <span className={styles.memberStatus}><Check size={16} /> Você está participando</span>}
+        {challenge.joined && <MembershipStatus personal={challenge.personal_progress} />}
+        <ChallengeGoals challenge={challenge} personal={challenge.personal_progress} />
       </div>
     </Link>
   </li>
@@ -146,13 +257,14 @@ function ChallengeDetail({ challenge }: { challenge: Challenge }) {
   const [editing, setEditing] = useState(false)
   const [notice, setNotice] = useState('')
   const ranking = useGroupRanking('challenge', challenge.joined ? challenge.id : undefined)
-  const personal = ranking.data?.find((person) => person.user_id === user?.id)
-  const goal = challenge.workout_photo_goal ?? 1
-  const weekly = challenge.workout_photo_cadence === 'week'
+  const personal = ranking.data?.find((person) => person.user_id === user?.id) ?? challenge.personal_progress
+  const [composing, setComposing] = useState<PostKind | null>(null)
+  const requirements = challengeRequirements(challenge)
+  const tracked = categories.filter((kind) => requirements[kind])
+  const weekly = challenge.workout_photo_cadence === 'week' && tracked.length > 0
   const periods = weekly ? Math.ceil(challenge.duration_days / 7) : challenge.duration_days
   const today = challengeCalendar.format(new Date())
   const underway = !challenge.closed && today >= challenge.starts_on
-  const photosToday = Math.min(personal?.period_photos ?? personal?.today_photos ?? 0, goal)
 
   async function invite() {
     setNotice('')
@@ -172,24 +284,19 @@ function ChallengeDetail({ challenge }: { challenge: Challenge }) {
       <div className={styles.challengeBody}>
         <h1>{challenge.name}</h1>
         <ChallengeMeta challenge={challenge} />
-        {challenge.joined && <span className={styles.memberStatus}><Check size={17} /> Você está participando{personal ? ' · ' + personal.position + 'º lugar' : ''}</span>}
+        {challenge.joined && <MembershipStatus personal={personal} />}
         {challenge.description && <p>{challenge.description}</p>}
         {(challenge.photo_urls?.length ?? 0) > 1 && <div className={styles.challengeGallery}>
           {challenge.photo_urls?.slice(1).map((url, index) => <img key={url} src={url} alt={'Foto adicional ' + (index + 1) + ' do desafio'} loading="lazy" />)}
         </div>}
       </div>
     </article>
-    {challenge.joined && <section className={styles.challengeGoals}>
-      <header><h2>{weekly ? 'Metas da semana' : underway ? 'Metas de hoje' : 'Meta diária'}</h2>{personal && <small>{personal.active_days}/{periods} {weekly ? 'semanas concluídas' : 'dias concluídos'}</small>}</header>
-      <div className={styles.goalProgress}><span><Camera size={18} /> Fotos de treino</span>
-        <strong>{underway && personal ? photosToday + '/' + goal : goal + (goal === 1 ? ' foto' : ' fotos')}</strong>
-      </div>
-      {underway && personal && <progress value={photosToday} max={goal} aria-label="Progresso da meta de fotos de treino" />}
-      <p>Para {weekly ? 'a semana' : 'o dia'} contar, adicione {goal === 1 ? '1 foto' : goal + ' fotos'} aos treinos do período. As fotos devem ser enviadas no dia do treino, após entrar no desafio.{weekly && ' Cada semana começa a cada sete dias a partir do início do desafio.'}</p>
-      <IllustrativeGoals />
-      {underway && <Link to="/workouts" className={styles.secondary}>Ir para meus treinos</Link>}
-    </section>}
-    <GroupRanking kind="challenge" id={challenge.id} days={periods} weekly={weekly} />
+    <ChallengeGoals challenge={challenge} personal={personal} detail onCompose={setComposing} />
+    {!challenge.closed && challenge.joined && (challenge.steps_per_day ?? 0) > 0 && <ConnectChallengeHealth pendingMembership={membership.isPending} />}
+    {underway && challenge.joined && requirements.workout?.mode === 'photo' && <Link to="/workouts" className={styles.secondary}>Ir para meus treinos</Link>}
+    {(tracked.length > 0 || !!challenge.steps_per_day) && <GroupRanking kind="challenge" id={challenge.id} days={periods} weekly={weekly} />}
+    {composing && <PostComposer initialKind={composing} photoRequired={requirements[composing]?.mode === 'photo'}
+      onClose={() => setComposing(null)} onPublished={() => { setComposing(null); setNotice('Publicação enviada.') }} />}
     {challenge.is_creator && <section aria-label="Gerenciar desafio" className={styles.challengeManage}>
       <button type="button" className={styles.secondary} onClick={() => setEditing(true)} disabled={remove.isPending}><Pencil size={15} /> Editar desafio</button>
       <button type="button" className={styles.secondary} disabled={remove.isPending} onClick={() => confirmation.ask({

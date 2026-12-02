@@ -95,6 +95,7 @@ export default function ProfilePage() {
       <nav className={styles.themes} aria-label="Configurações do perfil">
         <Link className={styles.button} to="/profile" aria-current={!connections ? 'page' : undefined}>Geral</Link>
         <Link className={styles.button} to="/profile?tab=connections" aria-current={connections ? 'page' : undefined}>Conexões</Link>
+        <Link className={styles.button} to="/diet">Dieta</Link>
       </nav>
       {connections ? <Connections key={params.get('show')} expandGoogle={params.get('show') === 'google'} /> : <>
       <ProfilePhotos id={profile?.id} own />

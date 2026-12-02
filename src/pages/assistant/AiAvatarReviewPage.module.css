@@ -1,0 +1,57 @@
+.page {
+  width: min(100%, var(--app-width));
+  margin-inline: auto;
+  padding: clamp(20px, 6vw, 40px) var(--page-gutter);
+}
+
+.header h1 { margin: 0; font-size: clamp(2rem, 8vw, 3.4rem); line-height: 1; }
+.header p { margin: 10px 0 20px; color: var(--color-text-muted); }
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(176px, 1fr) minmax(72px, .45fr);
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.stage figure {
+  display: grid;
+  grid-template-rows: 180px auto;
+  justify-items: center;
+  align-items: center;
+  margin: 0;
+  padding: 14px 0;
+  touch-action: none;
+}
+
+.stage figcaption {
+  margin-top: 6px;
+  color: var(--color-text-muted);
+  font-size: .82rem;
+  text-align: center;
+}
+
+.actual { background: var(--color-surface-3); border-inline-start: 1px solid var(--color-border); }
+.states { margin: 20px 0; border: 0; padding: 0; min-width: 0; }
+.states legend { padding: 0; margin-bottom: 8px; font-family: var(--font-heading); font-weight: 700; }
+.options { display: flex; flex-wrap: wrap; gap: 6px; }
+.options button {
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+.options button[aria-pressed='true'] { background: var(--color-primary); color: var(--color-on-primary); border-color: var(--color-primary); }
+.options button:focus-visible, .controls input:focus-visible { outline: 2px solid var(--color-secondary); outline-offset: 2px; }
+.controls { display: grid; gap: 12px 24px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.controls label { display: grid; gap: 3px; }
+.controls label span { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; }
+.controls output { color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
+.controls input { width: 100%; min-height: 28px; margin: 0; accent-color: var(--color-secondary); }

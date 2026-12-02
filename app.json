@@ -11,6 +11,14 @@
     "plugins": [
       "./scripts/with-windows-cmake-paths.cjs",
       "expo-asset",
+      "expo-notifications",
+      ["expo-build-properties", { "android": { "minSdkVersion": 26 } }],
+      "react-native-health-connect",
+      ["@kingstinct/react-native-healthkit", {
+        "NSHealthShareUsageDescription": "Leia seus passos do dia para atualizar seu progresso nos desafios do Hebbian.",
+        "NSHealthUpdateUsageDescription": false,
+        "background": false
+      }],
       ["expo-image-picker", {
         "cameraPermission": "Use a câmera para adicionar fotos ao perfil, exercícios e treinos.",
         "photosPermission": "Selecione fotos para o perfil, exercícios e treinos.",
@@ -26,6 +34,7 @@
     },
     "android": {
       "package": "app.digitalbrain.mobile",
+      "permissions": ["android.permission.health.READ_STEPS", "android.permission.POST_NOTIFICATIONS"],
       "adaptiveIcon": {
         "foregroundImage": "./public/icons/icon-512-maskable.png",
         "backgroundColor": "#131318"

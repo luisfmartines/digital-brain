@@ -53,16 +53,22 @@ button {
   outline-offset: 2px;
 }
 
-::view-transition-group(root) { animation-duration: 160ms; }
-::view-transition-group(app-page) { animation-duration: 210ms; }
-::view-transition-old(app-page) { animation: page-out 95ms ease-out both; mix-blend-mode: normal; }
-::view-transition-new(app-page) { animation: page-in 165ms cubic-bezier(.22, .8, .26, 1) 40ms both; mix-blend-mode: normal; }
-:root[data-swipe-transition]::view-transition-old(app-page) { --page-out-x: -24px; }
-:root[data-swipe-transition]::view-transition-new(app-page) { --page-in-x: 28px; }
+::view-transition-group(root) { animation-duration: 220ms; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 220ms; }
+::view-transition-group(app-page) { animation: none; }
+::view-transition-group(bottom-navigation) { animation: none; z-index: 11; }
+::view-transition-old(bottom-navigation) { display: none; }
+::view-transition-new(bottom-navigation) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(app-page), ::view-transition-new(app-page) {
+  animation-duration: 260ms;
+  animation-timing-function: cubic-bezier(.22, .8, .26, 1);
+  mix-blend-mode: normal;
+}
+::view-transition-old(app-page) { animation-name: page-out; }
+::view-transition-new(app-page) { animation-name: page-in; }
 
-@keyframes page-out { to { opacity: 0; translate: var(--page-out-x, 0px) 0; } }
-@keyframes page-in { from { opacity: 0; translate: var(--page-in-x, 0px) 0; } }
-
+@keyframes page-out { to { opacity: 0; translate: -8px 0; } }
+@keyframes page-in { from { opacity: 0; translate: 12px 0; } }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 1ms; animation-delay: 0ms; }
 }

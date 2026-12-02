@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowUp, CalendarDays, CheckCircle2, Droplets, Dumbbell, ListChecks, Loader2, Undo2, Wallet, Zap,
@@ -8,8 +8,8 @@ import {
 import type { NeuralExpense } from '../../../supabase/functions/_shared/neuralFinanceTypes'
 import { useDeleteTransactions } from '../../features/finance/queries'
 import { formatBRL } from '../../features/onboarding/utils'
-import Mascot from '../../components/mascot/Mascot'
-import { useMascotMood } from '../../features/assistant/useMascotMood'
+import { AI_NAME } from '../../features/assistant/aiName'
+import type { AiAvatarState } from '../../components/assistant/AiAvatar'
 import { useProfile } from '../../features/profile/useProfile'
 import {
   askNeural, refreshAppData, undoAction,
@@ -51,7 +51,7 @@ function ActionCard({ action }: { action: NeuralAction }) {
     setState('busy')
     try {
       await undoAction(action.undo)
-      refreshAppData(qc)
+      await refreshAppData(qc)
       setState('undone')
     } catch {
       setState('error')
@@ -119,17 +119,13 @@ function ExpenseRemoval({ expenses }: { expenses: NeuralExpense[] }) {
   </div>
 }
 
-export default function AssistantPage() {
-  const { state, pathname } = useLocation()
-  const navigate = useNavigate()
+export default function AssistantPage({ onState, prompt }: { onState: (state: AiAvatarState) => void; prompt?: string }) {
   const qc = useQueryClient()
   const { data: profile } = useProfile()
-  const { mood, celebrating } = useMascotMood()
   const firstName = (profile?.display_name ?? '').split(' ')[0]
 
   const [bubbles, setBubbles] = useState<Bubble[]>([])
-  const prompt = (state as { prompt?: string } | null)?.prompt
-  const [text, setText] = useState(() => prompt ?? '')
+  const [text, setText] = useState(prompt ?? '')
   const [busy, setBusy] = useState(false)
   const nextId = useRef(1)
   const endRef = useRef<HTMLDivElement>(null)
@@ -141,49 +137,46 @@ export default function AssistantPage() {
     if (!content || busy) return
     setText('')
     setBusy(true)
+    onState('thinking')
+    const working = window.setTimeout(() => onState('working'), 650)
     history.current = [...history.current, { role: 'user' as const, text: content }].slice(-10)
     setBubbles((b) => [...b, { id: nextId.current++, role: 'user', text: content }])
     try {
       const res = await askNeural(history.current)
+      window.clearTimeout(working)
       // guarda um resumo do que foi feito para o Neural lembrar do contexto ("e ontem?")
       const summary = [res.reply, ...res.actions.map((a) => `[${a.title}${a.amount ? ' ' + a.amount : ''}]`)].join(' ')
       history.current = [...history.current, { role: 'assistant' as const, text: summary }].slice(-10)
       setBubbles((b) => [...b, { id: nextId.current++, role: 'assistant', text: res.reply, actions: res.actions, removal: res.removal }])
-      if (res.actions.length) refreshAppData(qc)
+      if (res.actions.length) {
+        onState('working')
+        await refreshAppData(qc)
+      }
+      onState('happy')
     } catch (e) {
       history.current = history.current.slice(0, -1)
       setBubbles((b) => [...b, { id: nextId.current++, role: 'assistant', text: (e as Error).message, error: true }])
+      onState('error')
     } finally {
+      window.clearTimeout(working)
       setBusy(false)
     }
   }
 
   useEffect(() => {
-    if (prompt) navigate(pathname, { replace: true, state: null })
-  }, [prompt, pathname, navigate])
-
-  useEffect(() => {
-    if (bubbles.length) endRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'end' })
+    const thread = endRef.current?.parentElement
+    if (bubbles.length && thread) thread.scrollTop = thread.scrollHeight
   }, [bubbles, busy])
 
   return (
     <div className={styles.page}>
-      <header className={styles.hero}>
-        <div className={styles.mascot}>
-          <Mascot mood={mood} celebrating={celebrating} />
-        </div>
-        <div className={styles.heroText}>
-          <h1>Neural</h1>
-          <p>Finanças, agenda e treinos</p>
-        </div>
-      </header>
 
       <section className={styles.thread} aria-live="polite">
         {bubbles.length === 0 && (
           <div className={styles.empty}>
             <h2>Oi{firstName ? `, ${firstName}` : ''}! 👋</h2>
             <p>
-              Consulte seus gastos ou registre uma despesa, um compromisso ou um treino.
+              Posso registrar tarefas, hábitos, gastos, compromissos e treinos.
             </p>
           </div>
         )}
@@ -195,7 +188,7 @@ export default function AssistantPage() {
             </div>
           ) : (
             <div key={b.id} className={styles.aiRow}>
-              <div className={styles.aiName}><Zap size={13} /> Neural</div>
+              <div className={styles.aiName}>{AI_NAME}</div>
               <div className={`${styles.aiBubble} ${b.error ? styles.aiError : ''}`}>
                 <p>{b.text}</p>
                 {b.removal && <ExpenseRemoval expenses={b.removal} />}
@@ -207,8 +200,8 @@ export default function AssistantPage() {
 
         {busy && (
           <div className={styles.aiRow}>
-            <div className={styles.aiName}><Zap size={13} /> Neural</div>
-            <div className={`${styles.aiBubble} ${styles.typing}`}><i /><i /><i /></div>
+            <div className={styles.aiName}>{AI_NAME}</div>
+            <div className={`${styles.aiBubble} ${styles.typing}`} role="status" aria-label="Digitando"><i /><i /><i /></div>
           </div>
         )}
         <div ref={endRef} className={styles.end} />
@@ -228,7 +221,7 @@ export default function AssistantPage() {
             enterKeyHint="enter"
             placeholder="O que você precisa?"
             maxLength={1000}
-            aria-label="Mensagem para o Neural"
+            aria-label={`Mensagem para a ${AI_NAME}`}
           />
           <button type="submit" className={styles.sendBtn} disabled={busy || !text.trim()} aria-label="Enviar">
             {busy ? <Loader2 size={20} className={styles.spin} /> : <ArrowUp size={20} />}

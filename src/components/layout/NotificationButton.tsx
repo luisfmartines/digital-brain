@@ -73,8 +73,7 @@ function NotificationRow({ item, now, close, markRead, remove, removing }: { ite
   </li>
 }
 
-export default function NotificationButton() {
-  const [open, setOpen] = useState(false)
+export default function NotificationButton({ open, setOpen }: { open: boolean; setOpen: (open: boolean) => void }) {
   const [now, setNow] = useState(Date.now)
   const [filter, setFilter] = useState<(typeof filters)[number]['kind']>('all')
   const query = useNotifications()

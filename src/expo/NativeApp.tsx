@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ActivityIndicator, AppState, BackHandler, Button, Linking, Platform, Share, StatusBar, StyleSheet, Text, Vibration, View } from 'react-native'
+import { AccessibilityInfo, ActivityIndicator, AppState, BackHandler, Button, Linking, Platform, Share, StatusBar, StyleSheet, Text, Vibration, View } from 'react-native'
 import { requireOptionalNativeModule } from 'expo'
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 import Constants, { ExecutionEnvironment } from 'expo-constants'
@@ -11,11 +11,20 @@ import { openAuthSessionAsync } from 'expo-web-browser'
 import { CameraType, launchCameraAsync, launchImageLibraryAsync, requestCameraPermissionsAsync, type ImagePickerAsset } from 'expo-image-picker'
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 import DomApp from './DomApp'
+import { readHealthSteps } from './nativeHealth'
 import { CALENDAR_REDIRECT, type NavigationGlassBounds } from './device'
 import { allowsLocalDocument, resolveUpdateDocument } from './domDocument'
 
 const isExpoGo = Constants.executionEnvironment === ExecutionEnvironment.StoreClient
 const isPublishedPreview = isExpoGo && !__DEV__
+
+async function requestNotifications() {
+  const notifications = await import('expo-notifications')
+  if (Platform.OS === 'android') {
+    await notifications.setNotificationChannelAsync('default', { name: 'Hebbian', importance: notifications.AndroidImportance.DEFAULT })
+  }
+  return (await notifications.requestPermissionsAsync()).granted
+}
 
 function getUpdateDocument() {
   if (!isPublishedPreview) return undefined
@@ -113,6 +122,8 @@ export default function NativeApp() {
   const [canGoBack, setCanGoBack] = useState(false)
   const [backRequest, setBackRequest] = useState(0)
   const [foregroundSequence, setForegroundSequence] = useState(0)
+  const [isForeground, setIsForeground] = useState(() => AppState.currentState === 'active' || AppState.currentState == null)
+  const [reduceMotion, setReduceMotion] = useState(true)
   const [updateDocument] = useState(getUpdateDocument)
   const [previewLoad, setPreviewLoad] = useState<'loading' | 'ready' | 'error'>('loading')
   const [previewAttempt, setPreviewAttempt] = useState(0)
@@ -157,11 +168,26 @@ export default function NativeApp() {
   }, [canGoBack])
 
   useEffect(() => {
-    if (!isExpoGo) return
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') setForegroundSequence((sequence) => sequence + 1)
+      setIsForeground(state === 'active')
+      if (isExpoGo && state === 'active') setForegroundSequence((sequence) => sequence + 1)
     })
     return () => subscription.remove()
+  }, [])
+
+  useEffect(() => {
+    let pending = true
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
+      pending = false
+      setReduceMotion(enabled)
+    })
+    void AccessibilityInfo.isReduceMotionEnabled().then((enabled) => {
+      if (pending) setReduceMotion(enabled)
+    }).catch(() => {})
+    return () => {
+      pending = false
+      subscription.remove()
+    }
   }, [])
 
   return (
@@ -172,6 +198,10 @@ export default function NativeApp() {
           key={previewAttempt}
           isExpoGo={isExpoGo}
           foregroundSequence={foregroundSequence}
+          isForeground={isForeground}
+          reduceMotion={reduceMotion}
+          readHealthSteps={isExpoGo ? undefined : readHealthSteps}
+          requestNotifications={isExpoGo ? undefined : requestNotifications}
           dom={{
             style: { flex: 1 },
             useExpoDOMWebView: false,

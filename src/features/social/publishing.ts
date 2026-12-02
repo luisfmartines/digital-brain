@@ -59,6 +59,10 @@ export async function removeSocialPhotos(userId: string, draftId: string, urls: 
   if (paths.length) await bucket.remove(paths).catch(() => undefined)
 }
 
+export type ActivityPostKind = 'study' | 'reading' | 'steps'
+export type PostKind = 'workout' | 'meal' | ActivityPostKind
+export const POST_LABELS = { workout: 'Treino', meal: 'Refeição', study: 'Estudo', reading: 'Leitura', steps: 'Passos' } satisfies Record<PostKind, string>
+
 export type PostAudience = 'everyone' | 'club_friends' | 'friends' | 'clubs' | 'self'
 
 interface PublishInput {
@@ -68,18 +72,24 @@ interface PublishInput {
   audience: PostAudience
   minutes?: number
   category?: ActivityCategory
-  kind?: 'meal'
+  activityName?: string
+  steps?: number
+  kind?: PostKind
 }
 
 export function usePublishPost() {
   const { user } = useAuth()
   const cache = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, caption, photos, audience, category, minutes, kind }: PublishInput) => {
+    mutationFn: async ({ id, caption, photos, audience, category, minutes, kind, activityName, steps }: PublishInput) => {
       if (!user) throw new Error('Entre novamente para publicar.')
       const { data, cleanUp } = await withSocialPhotos(user.id, id, photos, async (urls) => {
         if (kind === 'meal') return await supabase.rpc('publish_meal_post', {
           draft_id: id, post_caption: caption, selected_photos: urls, post_audience: audience,
+        })
+        if (kind === 'study' || kind === 'reading' || kind === 'steps') return await supabase.rpc('publish_activity_post', {
+          draft_id: id, post_caption: caption, selected_photos: urls, post_audience: audience,
+          activity_kind: kind, activity_name: activityName ?? null, activity_value: (kind === 'steps' ? steps : minutes) ?? null,
         })
         return await supabase.rpc('publish_post_with_audience', {
           draft_id: id, post_caption: caption, selected_photos: urls, post_audience: audience,
@@ -108,6 +118,17 @@ export function usePublishRoutine() {
         draft_id: draftId, source_routine: routineId, post_caption: caption, post_audience: audience,
       })
       if (error) throw new Error('Não foi possível publicar a rotina. Tente novamente.')
+    },
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['social'] }),
+  })
+}
+
+export function useDeleteActivityPost() {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase.rpc('remove_activity_post', { target: id })
+      if (error) throw new Error('Não foi possível excluir a publicação. Tente novamente.')
     },
     onSuccess: () => cache.invalidateQueries({ queryKey: ['social'] }),
   })

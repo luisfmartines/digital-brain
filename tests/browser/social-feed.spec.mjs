@@ -5,7 +5,7 @@ const hostId = '22222222-2222-4222-8222-222222222222'
 const groupId = '33333333-3333-4333-8333-333333333333'
 const challengeId = '44444444-4444-4444-8444-444444444444'
 const gif = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')
-const me = { id: userId, display_name: 'Alex', username: 'alex', onboarding_completed: true, enabled_modules: ['workouts', 'assistant'] }
+const me = { id: userId, display_name: 'Alex', username: 'alex', onboarding_completed: true, enabled_modules: ['workouts', 'assistant', 'habits', 'calendar'] }
 const host = { id: hostId, display_name: 'Marina', username: 'marina' }
 
 test.beforeEach(async ({ page }) => {
@@ -18,6 +18,7 @@ test.beforeEach(async ({ page }) => {
   }, { userId })
 
   const posts = []
+  const waterHabit = { id: 'water-habit', user_id: userId, name: 'Beber 2,5 L de água', icon: 'water', weekdays: [0, 1, 2, 3, 4, 5, 6], category: 'health', reminder_time: '08:00' }
   const invitationId = '99999999-9999-4999-8999-999999999991'
   const notificationId = '99999999-9999-4999-8999-999999999992'
   let invited = false
@@ -29,9 +30,13 @@ test.beforeEach(async ({ page }) => {
   ]
   const groups = [{ id: groupId, owner_id: hostId, name: 'Corrida de bairro', bio: 'Treinos no parque aos sábados.', category: 'Corrida', photo_url: null, host, members: [{ count: 0 }] }]
   const joined = new Set()
+  const now = Date.now()
+  const challengeDate = (offset) => new Intl.DateTimeFormat('sv-SE', {
+    timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+  }).format(new Date(now + offset * 86_400_000))
   const challenges = [{
     id: challengeId, name: 'Treine durante 7 dias', description: 'Registre um treino por dia.',
-    starts_on: '2026-11-28', ends_on: '2026-12-05', duration_days: 7,
+    starts_on: challengeDate(-2), ends_on: challengeDate(5), duration_days: 7,
     participant_count: 1, active_days: 0, workout_photo_goal: 2, joined: false, is_creator: false, closed: false,
   }]
   await page.route('https://*.supabase.co/**', async (route) => {
@@ -41,6 +46,11 @@ test.beforeEach(async ({ page }) => {
     const method = req.method()
     let body = []
     if (name === 'profiles') body = url.searchParams.get('id')?.startsWith('in.') ? [me, ...teammates] : url.searchParams.get('id') === 'eq.' + hostId ? host : me
+    if (name === 'public-profile' && req.postDataJSON()?.action === 'activity') body = { followers: 12, following: 8, posts: [] }
+    if (name === 'habits') {
+      if (method === 'PATCH') return route.fulfill({ status: 204 })
+      body = /water/.test(url.searchParams.get('icon') ?? '') ? waterHabit : [waterHabit]
+    }
     if (name === 'app_notifications') body = [{ id: notificationId, kind: 'invite', title: 'Convite para treinar: Corrida',
       invitation_id: invitationId, created_at: invitationTime, read_at: invited ? new Date().toISOString() : null,
       actor: host, invitation: { status: invited ? 'accepted' : 'pending', guest_workout: invited ? 'dupla' : null } }]
@@ -64,12 +74,18 @@ test.beforeEach(async ({ page }) => {
     if (name === 'post_collaborators') body = posts.flatMap((post) => teammates.map((person) => ({ post_id: post.id, user_id: person.id })))
     if (name === 'monthly_activity_summary') body = { workouts: 2, seconds: 4800, habits: 4, tasks: 3, volume: 1234, reps: 67 }
     if (name === 'posts') body = posts.filter((post) => url.searchParams.get('discoverable') !== 'eq.true' || post.discoverable)
-    if (name === 'publish_post_with_audience' || name === 'publish_meal_post') {
+    if (name === 'remove_activity_post') {
+      const { target } = req.postDataJSON()
+      const index = posts.findIndex((post) => post.id === target && post.user_id === userId)
+      if (index >= 0) posts.splice(index, 1)
+      return route.fulfill({ status: 204 })
+    }
+    if (name === 'publish_post_with_audience' || name === 'publish_meal_post' || name === 'publish_activity_post') {
       const data = req.postDataJSON()
       const at = new Date()
       posts.unshift({
         id: data.draft_id, user_id: userId, created_at: at.toISOString(),
-        caption: data.post_caption, post_kind: name === 'publish_meal_post' ? 'meal' : null, photo_urls: data.selected_photos, discoverable: data.post_audience === 'everyone',
+        caption: data.post_caption, post_kind: name === 'publish_meal_post' ? 'meal' : data.activity_kind ?? null, activity_name: data.activity_name, activity_value: data.activity_value, photo_urls: data.selected_photos, discoverable: data.post_audience === 'everyone',
         workout: data.activity_category ? {
           id: data.draft_id, name: data.activity_name ?? data.activity_category, activity_category: data.activity_category, distance_km: data.activity_distance,
           started_at: new Date(at.getTime() - (data.activity_minutes ?? 0) * 60_000).toISOString(), ended_at: at.toISOString(), paused_seconds: 0, workout_sets: [],
@@ -187,7 +203,7 @@ async function attachPhoto(page, dialog) {
 test('publishes a workout with its modality in the header from the fixed feed action', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Seções do feed' })
   await expect(nav.getByRole('link', { name: 'Amigos' })).toHaveAttribute('aria-current', 'page')
-  await expect(page.getByRole('link', { name: 'Assistente de IA' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Conversar com a Tally' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Nova publicação' })).toHaveCount(0)
   const button = page.getByRole('button', { name: 'Adicionar treino' })
   await expect(button).toBeVisible()
@@ -249,7 +265,7 @@ test('lists user-created challenges, supports joining and leaving, and creates o
   await expect(page).toHaveURL('/feed/challenges/' + challengeId)
   await expect(page.getByRole('heading', { name: 'Treine durante 7 dias' })).toBeVisible()
   await expect(page.getByRole('list', { name: 'Pódio' })).toContainText('Marina')
-  await expect(page.getByRole('heading', { name: 'Metas de hoje' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Enviar foto de treino' })).toHaveCount(0)
   const join = page.getByRole('button', { name: 'Participar do desafio' })
   const [cover, joinBox] = await Promise.all([
     page.getByRole('article').boundingBox(),
@@ -265,14 +281,14 @@ test('lists user-created challenges, supports joining and leaving, and creates o
   await expect(page.getByRole('list', { name: 'Posições' }).getByRole('listitem')).toHaveCount(31)
   await page.getByRole('link', { name: 'Voltar', exact: true }).click()
   await page.getByRole('button', { name: 'Participar do desafio' }).click()
-  await expect(page.getByRole('progressbar', { name: 'Progresso da meta de fotos de treino' })).toHaveAttribute('value', '1')
-  await expect(page.getByRole('progressbar', { name: 'Progresso da meta de fotos de treino' })).toHaveAttribute('max', '2')
+  await expect(page.getByRole('progressbar', { name: 'Progresso de Treino' })).toHaveAttribute('value', '1')
+  await expect(page.getByRole('progressbar', { name: 'Progresso de Treino' })).toHaveAttribute('max', '2')
   await expect(page.getByRole('list', { name: 'Pódio' })).toContainText('Alex')
   await expect(page.getByText('2 participantes')).toBeVisible()
   await page.getByRole('button', { name: 'Sair do desafio' }).click()
   await page.getByRole('dialog', { name: 'Sair do desafio?' }).getByRole('button', { name: 'Sair do desafio' }).click()
   await expect(page.getByRole('button', { name: 'Participar do desafio' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Metas de hoje' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Enviar foto de treino' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Voltar' }).click()
 
   const create = page.getByRole('button', { name: 'Criar desafio' })
@@ -281,15 +297,37 @@ test('lists user-created challenges, supports joining and leaving, and creates o
   const dialog = page.getByRole('dialog', { name: 'Criar desafio' })
   await dialog.getByLabel('Nome do desafio').fill('30 dias em movimento')
   await dialog.getByLabel('Descrição').fill('Um treino por dia, em qualquer modalidade.')
+  const workoutGoal = dialog.getByRole('group', { name: 'Treino', exact: true })
+  const mealGoal = dialog.getByRole('group', { name: 'Dieta / refeição', exact: true })
+  const [workoutBox, mealBox] = await Promise.all([workoutGoal.boundingBox(), mealGoal.boundingBox()])
+  expect(mealBox.x).toBeCloseTo(workoutBox.x)
+  expect(mealBox.y).toBeGreaterThan(workoutBox.y)
   await dialog.getByText('Por semana', { exact: true }).click()
-  await dialog.getByRole('spinbutton', { name: 'Fotos de treino por semana' }).fill('5')
+  await workoutGoal.getByRole('spinbutton', { name: 'Fotos de treino', exact: true }).fill('5')
+  await dialog.getByRole('group', { name: 'Leitura', exact: true }).getByRole('radio', { name: 'Posts' }).check()
+  await dialog.getByRole('spinbutton', { name: 'Posts de leitura' }).fill('12')
+  await dialog.getByRole('group', { name: 'Estudo', exact: true }).getByRole('radio', { name: 'Fotos' }).check()
+  await dialog.getByRole('spinbutton', { name: 'Fotos de estudo' }).fill('0')
+  await expect(dialog.getByRole('group', { name: 'Passos', exact: true })).toHaveCount(0)
+  await dialog.getByRole('group', { name: 'Passos por dia' }).getByRole('spinbutton').fill('5000')
   await expect(dialog.getByRole('radio', { name: 'Por semana' })).toBeChecked()
   await attachPhoto(page, dialog)
+  const saveRequest = page.waitForRequest((request) => new URL(request.url()).pathname.endsWith('/workout_challenges') && request.method() === 'POST')
   await dialog.getByRole('button', { name: 'Criar desafio' }).click()
+  const saved = (await saveRequest).postDataJSON()
+  expect(saved.steps_per_day).toBe(5000)
+  expect(saved.requirements).toEqual({
+    workout: { mode: 'photo', goal: 5 }, reading: { mode: 'post', goal: 12 },
+  })
   await expect(page.getByRole('heading', { name: '30 dias em movimento' })).toBeVisible()
   const own = page.getByRole('listitem').filter({ hasText: '30 dias em movimento' })
   await expect(own.getByRole('img', { name: 'Capa do desafio' })).toBeVisible()
+  await expect(own.getByRole('heading', { name: 'Esta semana' })).toBeVisible()
+  await expect(own.getByText('Post de leitura')).toBeVisible()
+  await expect(own.getByRole('progressbar', { name: 'Progresso de passos' })).toHaveAttribute('aria-valuetext', '0 / 5.000')
   await own.getByRole('link').click()
+  await expect(page.getByRole('heading', { name: 'Metas de hoje' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Conecte o app Saúde' })).toBeVisible()
   const manage = page.getByRole('region', { name: 'Gerenciar desafio' })
   const [manageBox, editButton, deleteButton] = await Promise.all([
     manage.boundingBox(),
@@ -371,8 +409,16 @@ test('shows the previous monthly summary on days one through three in São Paulo
 test('opens the side menu and creates, joins, and leaves communities', async ({ page }) => {
   await page.getByRole('button', { name: 'Abrir menu lateral' }).click()
   const menu = page.getByRole('dialog', { name: 'Menu' })
-  await expect(menu.getByRole('link', { name: 'Neural' })).toHaveAttribute('href', '/assistant')
-  await menu.getByRole('link', { name: 'Comunidades' }).click()
+  const navigation = menu.getByRole('navigation', { name: 'Funcionalidades do Hebbian' })
+  await expect(navigation.getByRole('listitem')).toHaveCount(7)
+  await expect(navigation.getByRole('button', { name: 'Hebbian Pro' })).toBeDisabled()
+  await expect(menu.getByRole('link', { name: '8 Seguindo' })).toHaveAttribute('href', '/profile/following')
+  await expect(menu.getByRole('link', { name: '12 Seguidores' })).toHaveAttribute('href', '/profile/followers')
+  await navigation.getByRole('button', { name: 'Notificações' }).click()
+  await expect(page.getByRole('dialog', { name: 'Notificações' })).toBeVisible()
+  await page.getByRole('dialog', { name: 'Notificações' }).getByRole('button', { name: 'Voltar' }).click()
+  await page.getByRole('button', { name: 'Abrir menu lateral' }).click()
+  await menu.getByRole('link', { name: 'Comunidade', exact: true }).click()
   await expect(menu).toHaveCount(0)
   await expect(page.getByRole('navigation', { name: 'Seções do feed' }).getByRole('link', { name: 'Comunidades' })).toHaveCSS('color', 'rgb(255, 255, 255)')
   await page.getByRole('button', { name: 'Filtrar por modalidade' }).click()
@@ -528,4 +574,106 @@ test('publishes a meal and preserves its audience and colored like action', asyn
   const post = page.getByRole('listitem').filter({ hasText: 'Arroz, feijão e legumes' })
   await expect(post.getByText('Refeição', { exact: true })).toBeVisible()
   await expect(post.getByRole('button', { name: 'Curtir' }).locator('svg')).toHaveCSS('color', 'rgb(242, 85, 103)')
+})
+
+test('allows optional durations, shows color and deletes study and reading posts', async ({ page }) => {
+  for (const [button, title, field, name, kind] of [
+    ['Estudo', 'Adicionar estudo', 'Tópico do estudo', 'Equações diferenciais', 'study'],
+    ['Leitura', 'Adicionar leitura', 'Nome do livro', 'A hora da estrela', 'reading'],
+  ]) {
+    await page.getByRole('button', { name: 'Adicionar treino' }).click()
+    await expect(page.getByRole('group', { name: 'Tipo de publicação' }).getByRole('button', { name: 'Passos' })).toHaveCount(0)
+    await page.getByRole('button', { name: button, exact: true }).click()
+    const composer = page.getByRole('dialog', { name: title })
+    const publish = composer.getByRole('button', { name: 'Publicar ' + button.toLowerCase() })
+    if (kind === 'reading') await composer.getByLabel('Duração em minutos (opcional)').fill('25')
+    await composer.getByLabel(field).fill('   ')
+    await expect(publish).toBeDisabled()
+    await composer.getByLabel(field).fill(name)
+    const pending = page.waitForRequest((request) => request.url().endsWith('/publish_activity_post'))
+    await publish.click()
+    expect((await pending).postDataJSON()).toMatchObject({ activity_kind: kind, activity_name: name, activity_value: kind === 'reading' ? 25 : null })
+    const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name }) })
+    await expect(card.getByText(button, { exact: true })).toHaveCSS('color', kind === 'reading' ? 'rgb(113, 223, 196)' : 'rgb(200, 165, 255)')
+    await card.getByRole('button', { name: 'Opções de ' + button.toLowerCase() }).click()
+    await page.getByRole('button', { name: 'Excluir ' + button.toLowerCase(), exact: true }).click()
+    await page.getByRole('button', { name: 'Excluir publicação', exact: true }).click()
+    await expect(card).toHaveCount(0)
+  }
+})
+
+test('slides the glass selection with the page and commits the destination only once', async ({ page }) => {
+  const nav = page.getByRole('navigation', { name: 'Navegação principal' })
+  await expect(nav).toBeVisible()
+  const main = page.getByRole('main')
+  const client = await page.context().newCDPSession(page)
+  await client.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+  const touch = (type, x) => client.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: 370 }] })
+  const before = await nav.boundingBox()
+  const beforeMain = await main.boundingBox()
+  const indicator = nav.locator('[data-nav-indicator]')
+  await expect(indicator).toHaveCount(1)
+  const indicatorOffset = async () => (await indicator.boundingBox()).x - (await nav.boundingBox()).x
+  const initialIndicator = await indicatorOffset()
+  const tabWidth = (await nav.getByRole('link', { name: 'Rotina' }).boundingBox()).width
+  await touch('touchStart', 290)
+  await touch('touchMove', 235)
+  await expect.poll(async () => Math.round((await nav.boundingBox()).x - before.x)).toBe(-55)
+  await expect.poll(async () => Math.round((await main.boundingBox()).x - beforeMain.x)).toBe(-55)
+  const preview = page.locator('[data-swipe-preview="/routine"]')
+  await expect(preview.locator('button[aria-label="Novo hábito"]')).toBeVisible()
+  expect(Math.round((await preview.boundingBox()).x)).toBe(335)
+  expect(await indicatorOffset()).toBeCloseTo(initialIndicator + tabWidth * 55 / beforeMain.width, 0)
+  await touch('touchMove', 185)
+  await expect.poll(indicatorOffset).toBeGreaterThan(initialIndicator + tabWidth * .2)
+  expect(await indicatorOffset()).toBeLessThan(initialIndicator + tabWidth)
+  await touch('touchCancel')
+  await expect.poll(async () => Math.round((await nav.boundingBox()).x - before.x)).toBe(0)
+  await expect(page).toHaveURL(/tab=feed/)
+  await expect(preview).toHaveCount(0)
+  await expect.poll(async () => Math.round(await indicatorOffset())).toBe(Math.round(initialIndicator))
+
+  await touch('touchStart', 290)
+  await touch('touchMove', 155)
+  await touch('touchEnd')
+  await expect(page).toHaveURL('/routine')
+  expect((await main.boundingBox()).x).toBeCloseTo(beforeMain.x, 0)
+  await expect(nav).toBeVisible()
+  await expect.poll(async () => Math.round(await indicatorOffset())).toBe(Math.round(initialIndicator + tabWidth))
+  await touch('touchStart', 124)
+  await touch('touchMove', 208)
+  await expect(page.locator('dialog:not([open])').getByText('Hebbian Pro')).toBeVisible()
+  await expect.poll(async () => Math.round((await nav.boundingBox()).x - before.x)).toBe(84)
+  await touch('touchEnd')
+  const menu = page.getByRole('dialog', { name: 'Menu' })
+  await expect(menu).toBeVisible()
+  await expect(page).toHaveURL('/routine')
+  await menu.getByRole('button', { name: 'Fechar' }).click()
+  let resumeLoading
+  const loadingGate = new Promise((resolve) => { resumeLoading = resolve })
+  await page.route('**/CalendarPage-*.js', async (route) => {
+    await loadingGate
+    await route.continue()
+  })
+  try {
+    await nav.getByRole('link', { name: 'Calendário' }).click()
+    await expect(page).toHaveURL('/routine')
+    await expect(main).toBeVisible()
+  } finally {
+    resumeLoading()
+  }
+  await expect(page).toHaveURL('/calendar')
+  await expect(nav).toBeVisible()
+  const calendarX = (await nav.getByRole('link', { name: 'Calendário' }).boundingBox()).x
+  await expect.poll(async () => Math.round((await indicator.boundingBox()).x)).toBe(Math.round(calendarX))
+})
+
+test('keeps the navigation glass clear of the water habit save action', async ({ page }) => {
+  await page.goto('/routine?tab=habits&edit=water')
+  const dialog = page.getByRole('dialog', { name: 'Editar hábito' })
+  await expect(dialog.getByText('Meta de água')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeHidden()
+  await dialog.getByRole('button', { name: 'Salvar alterações' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByRole('navigation', { name: 'Navegação principal' })).toBeVisible()
 })

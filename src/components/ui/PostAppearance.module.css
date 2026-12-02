@@ -1,0 +1,5 @@
+.accent { --post-accent: var(--color-secondary); }
+.accent[data-kind='study'] { --post-accent: #c8a5ff; }
+.accent[data-kind='reading'] { --post-accent: #71dfc4; }
+:global([data-theme='light']) .accent[data-kind='study'] { --post-accent: #6936a1; }
+:global([data-theme='light']) .accent[data-kind='reading'] { --post-accent: #006b54; }

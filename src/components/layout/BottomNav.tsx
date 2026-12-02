@@ -1,12 +1,12 @@
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useEffect, useEffectEvent, useRef, type CSSProperties } from 'react'
 import { useDevice, type NavigationGlassBounds } from '../../expo/device'
 import { NavLink } from 'react-router-dom'
-import { useProfile } from '../../features/profile/useProfile'
-import { mainNavigation } from './navigation'
+import type { mainNavigation } from './navigation'
 import styles from './BottomNav.module.css'
 
-export default function BottomNav() {
-  const { data: profile } = useProfile()
+export default function BottomNav({ tabs, activeIndex }: {
+  tabs: ReturnType<typeof mainNavigation>; activeIndex: number
+}) {
   const setNavigationGlass = useDevice()?.setNavigationGlass
   const nativeGlass = !!setNavigationGlass
   const reportGlass = useEffectEvent((bounds: NavigationGlassBounds | null) => {
@@ -22,15 +22,16 @@ export default function BottomNav() {
     let current = ''
     const update = () => {
       const rect = element.getBoundingClientRect()
-      const centered = Math.abs(rect.left + rect.width / 2 - window.innerWidth / 2) < 1
-      const hidden = reduceTransparency.matches || !rect.width || !centered ||
-        !!document.querySelector('dialog[open], [aria-modal="true"], [data-menu-open="true"], [aria-label="Abrindo Neural"]')
+      const drawer = document.querySelector('[data-menu-open="true"]')
+      const hidden = reduceTransparency.matches || !rect.width || rect.right <= 0 || rect.left >= window.innerWidth ||
+        (!drawer && !!document.querySelector('dialog[open], [aria-modal="true"]'))
       const bounds = hidden ? null : { x: rect.x, y: rect.y, width: rect.width, height: rect.height }
       const key = JSON.stringify(bounds)
       if (key !== current) {
         current = key
         reportGlass(bounds)
       }
+      if (element.getAnimations().some((animation) => animation.playState === 'running')) frame = requestAnimationFrame(update)
     }
     const schedule = () => {
       cancelAnimationFrame(frame)
@@ -40,6 +41,10 @@ export default function BottomNav() {
     resize.observe(element)
     const overlays = new MutationObserver(schedule)
     overlays.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open', 'aria-modal', 'data-menu-open'] })
+    const gesture = new MutationObserver(schedule)
+    const shell = element.parentElement?.parentElement
+    if (shell) gesture.observe(shell, { attributes: true, attributeFilter: ['style', 'data-dragging', 'data-page-settling', 'data-page-handoff'] })
+    element.addEventListener('transitionrun', schedule)
     element.addEventListener('transitionend', schedule)
     window.addEventListener('resize', schedule)
     window.visualViewport?.addEventListener('resize', schedule)
@@ -49,6 +54,8 @@ export default function BottomNav() {
       cancelAnimationFrame(frame)
       resize.disconnect()
       overlays.disconnect()
+      gesture.disconnect()
+      element.removeEventListener('transitionrun', schedule)
       element.removeEventListener('transitionend', schedule)
       window.removeEventListener('resize', schedule)
       window.visualViewport?.removeEventListener('resize', schedule)
@@ -56,11 +63,10 @@ export default function BottomNav() {
       reportGlass(null)
     }
   }, [nativeGlass])
-  const enabled: string[] = profile?.enabled_modules ?? []
-  const tabs = mainNavigation(enabled)
-
+  const metrics = { '--nav-count': tabs.length, '--nav-index': Math.max(0, activeIndex) } as CSSProperties
   return (
-    <nav ref={nav} className={styles.nav} aria-label="Navegação principal">
+    <nav ref={nav} className={styles.nav} style={metrics} aria-label="Navegação principal">
+      <span className={styles.indicator} data-nav-indicator data-visible={activeIndex >= 0 || undefined} aria-hidden="true" />
       {tabs.map(({ to, label, icon: Icon }) => (
         <NavLink
           key={to}
@@ -69,7 +75,7 @@ export default function BottomNav() {
           title={label}
           viewTransition
           end={to === '/'}
-          className={({ isActive }) => `${styles.link} ${isActive ? styles.active : ''}`}
+          className={styles.link}
         >
           <Icon size={24} aria-hidden="true" />
         </NavLink>

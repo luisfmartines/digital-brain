@@ -1,13 +1,15 @@
 import { useConfirmation } from '../../components/ui/useConfirmation'
 import ChoiceField from '../../components/ui/ChoiceField'
 import { useState } from 'react'
-import { Clock, Droplet, Minus, Plus, Trash2, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Clock, Droplet, Trash2, X } from 'lucide-react'
 import { CATEGORIES, type Habit } from '../../features/habits/stats'
 import { useDeleteHabit, useUpdateHabit } from '../../features/habits/queries'
 import { DAYS } from '../../features/onboarding/habitPresets'
 import {
-  WATER_MAX, WATER_MIN, WATER_STEP, litersLabel, useSetWaterGoal, useWater, waterHabitName,
+  WATER_GOAL_STEP, WATER_MAX, WATER_MIN, useSetWaterGoal, useWater, waterHabitName,
 } from '../../features/water/queries'
+import WaterGoalCard from '../../components/water/WaterGoalCard'
 import styles from './habits.module.css'
 
 interface Props {
@@ -31,6 +33,7 @@ export default function HabitSheet({ habit, onClose }: Props) {
   const [error, setError] = useState('')
 
   const goalMl = goal ?? water?.goal ?? 2500
+  const goalValid = goal === null || (goalMl >= WATER_MIN && goalMl <= WATER_MAX && goalMl % WATER_GOAL_STEP === 0)
   const busy = update.isPending || remove.isPending || setGoal.isPending
 
   function toggleDay(v: number) {
@@ -41,6 +44,7 @@ export default function HabitSheet({ habit, onClose }: Props) {
   }
 
   async function save() {
+    if (isWater && !goalValid) return
     setError('')
     try {
       if (isWater) {
@@ -67,7 +71,7 @@ export default function HabitSheet({ habit, onClose }: Props) {
     }
   }
 
-  return (
+  return createPortal(
     <div className={styles.overlay} onClick={onClose} role="presentation">
       <div className={styles.sheet} role="dialog" aria-modal="true" aria-label="Editar hábito" onClick={(e) => e.stopPropagation()}>
         <div className={styles.sheetHead}>
@@ -80,12 +84,7 @@ export default function HabitSheet({ habit, onClose }: Props) {
             <p className={styles.sheetNote}>
               <Droplet size={14} /> Vinculado ao cartão de água na tela inicial. O hábito é concluído automaticamente ao atingir a meta.
             </p>
-            <span className={styles.cap}>META DIÁRIA</span>
-            <div className={styles.stepper}>
-              <button type="button" onClick={() => setGoalLocal(Math.max(WATER_MIN, goalMl - WATER_STEP))} disabled={goalMl <= WATER_MIN} aria-label="Diminuir água"><Minus size={18} /></button>
-              <div><strong>{litersLabel(goalMl)}</strong><small>{goalMl} ml / dia</small></div>
-              <button type="button" onClick={() => setGoalLocal(Math.min(WATER_MAX, goalMl + WATER_STEP))} disabled={goalMl >= WATER_MAX} aria-label="Aumentar água"><Plus size={18} /></button>
-            </div>
+            <WaterGoalCard value={goalMl} onChange={setGoalLocal} />
           </>
         ) : (
           <>
@@ -115,7 +114,8 @@ export default function HabitSheet({ habit, onClose }: Props) {
 
         {error && <p className={styles.error}>{error}</p>}
 
-        <button type="button" className={styles.primary} onClick={save} disabled={busy || (!isWater && !name.trim())}>Salvar alterações</button>
+        <button type="button" className={styles.primary} onClick={save}
+          disabled={busy || (isWater ? !goalValid : !name.trim())}>Salvar alterações</button>
 
         {!isWater && <button type="button" className={styles.dangerLink} disabled={busy}
           onClick={() => confirmation.ask({ title: 'Excluir hábito?', confirmLabel: 'Excluir hábito', danger: true, onConfirm: destroy })}>
@@ -123,6 +123,6 @@ export default function HabitSheet({ habit, onClose }: Props) {
         </button>}
         {confirmation.dialog}
       </div>
-    </div>
+    </div>, document.body,
   )
 }

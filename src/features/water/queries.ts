@@ -4,11 +4,12 @@ import { useAuth } from '../auth/useAuth'
 import { localDateStr } from '../../lib/date'
 
 export const WATER_STEP = 500 // ml
-export const WATER_MIN = 500
-export const WATER_MAX = 6000
+export const WATER_MIN = 250
+export const WATER_MAX = 15000
+export const WATER_GOAL_STEP = 250
 export const WATER_DEFAULT = 2500
 
-export const litersLabel = (ml: number) => `${(ml / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} L`
+export const litersLabel = (ml: number) => `${(ml / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} L`
 export const waterHabitName = (goalMl: number) => `Beber ${litersLabel(goalMl)} de água`
 
 /* ---------- Funções de apoio (sem React) ---------- */
@@ -65,7 +66,12 @@ export async function toggleWaterHabit(habitId: string, date: string, done: bool
   }
   const [ml, goal] = await Promise.all([fetchWaterMl(date), fetchWaterGoal()])
   if (goal - ml > 0) {
-    const { error } = await supabase.from('water_logs').insert({ log_date: date, ml: goal - ml })
+    const maxPerLog = 10_000
+    const remaining = goal - ml
+    const logs = Array.from({ length: Math.ceil(remaining / maxPerLog) }, (_, i) => ({
+      log_date: date, ml: Math.min(maxPerLog, remaining - i * maxPerLog),
+    }))
+    const { error } = await supabase.from('water_logs').insert(logs.length === 1 ? logs[0] : logs)
     if (error) throw error
   }
   await setHabitLog(habitId, date, true)
@@ -112,13 +118,13 @@ export function useAddWater() {
   })
 }
 
-// A única coisa que o usuário edita: quanto quer beber por dia (de 500 em 500 ml)
+// Ajusta a meta em quartos de litro, como no onboarding.
 export function useSetWaterGoal() {
   const { user } = useAuth()
   const invalidate = useInvalidateWater()
   return useMutation({
     mutationFn: async (goalMl: number) => {
-      const goal = Math.min(WATER_MAX, Math.max(WATER_MIN, Math.round(goalMl / WATER_STEP) * WATER_STEP))
+      const goal = Math.min(WATER_MAX, Math.max(WATER_MIN, Math.round(goalMl / WATER_GOAL_STEP) * WATER_GOAL_STEP))
       const { error } = await supabase.from('user_settings').upsert({ user_id: user!.id, water_goal_ml: goal })
       if (error) throw error
       const { error: nameError } = await supabase
@@ -130,7 +136,7 @@ export function useSetWaterGoal() {
   })
 }
 
-// O hábito de água já "vem pronto": se o usuário ainda não tem, ele é criado uma vez
+// Preserve the built-in water habit for accounts configured before Tally.
 export function useEnsureWaterHabit() {
   const { user } = useAuth()
   const qc = useQueryClient()
@@ -140,7 +146,11 @@ export function useEnsureWaterHabit() {
     staleTime: Infinity,
     queryFn: async () => {
       if (await findWaterHabitId()) return true
-      const goal = await fetchWaterGoal()
+      const { data: settings, error: settingsError } = await supabase.from('user_settings')
+        .select('water_goal_ml,tally_onboarding').maybeSingle()
+      if (settingsError) throw settingsError
+      if (settings?.tally_onboarding && !settings.tally_onboarding.answers?.habits?.includes('water')) return false
+      const goal = Number(settings?.water_goal_ml ?? WATER_DEFAULT)
       const { error } = await supabase.from('habits').insert({
         name: waterHabitName(goal),
         icon: 'water',

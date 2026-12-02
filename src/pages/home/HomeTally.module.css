@@ -1,0 +1,50 @@
+.area {
+  position: fixed;
+  inset: max(54px, env(safe-area-inset-top)) 8px calc(var(--fab-offset) + 2px);
+  width: min(calc(100% - 16px), var(--app-width));
+  margin-inline: auto;
+  z-index: 8;
+  pointer-events: none;
+}
+.fab {
+  position: absolute;
+  appearance: none;
+  line-height: 0;
+  right: 0;
+  border: 0;
+  background: none;
+  padding: 0;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+  border-radius: 50%;
+  transition: opacity .16s ease;
+}
+.fab[data-side='left'] { right: auto; left: 0; }
+.fab[data-dragging] { right: auto; left: var(--drag-x); top: var(--drag-y) !important; cursor: grabbing; }
+.fab:focus-visible { outline: 2px solid var(--color-secondary); outline-offset: 3px; }
+.area[data-scrolling] .fab:not([data-dragging]) { opacity: .55; }
+.area[data-keyboard], .area:has(~ dialog[open]), body:has(input:focus, textarea:focus, select:focus) .area { visibility: hidden; }
+.area[data-keyboard] .fab *, .area:has(~ dialog[open]) .fab *,
+body:has(input:focus, textarea:focus, select:focus) .fab * { animation-play-state: paused !important; }
+
+.sheet.sheet {
+  width: min(100%, var(--app-width));
+  height: max(50dvh, min(100dvh, 280px));
+  max-height: 100dvh;
+  margin: auto auto 0;
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  overflow: hidden;
+  animation: slide-up .23s ease-out both;
+}
+.sheet::backdrop { background: rgb(0 0 0 / 45%); }
+.sheet > div { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; gap: 8px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+.sheet h2 { display: flex; align-items: center; gap: 8px; }
+@keyframes slide-up { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) {
+  .sheet.sheet { animation: none; }
+  .fab { transition: none; }
+}
