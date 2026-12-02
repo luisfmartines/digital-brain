@@ -7,14 +7,14 @@ import styles from './HomeTally.module.css'
 
 const Chat = lazy(() => import('../assistant/AssistantPage'))
 const size = 62
-type Position = { side: 'left' | 'right'; height: number }
+type Position = { side: 'left' | 'right'; height: number; horizontal?: number }
 type Drag = { id: number; startX: number; startY: number; left: number; top: number; moved: boolean }
 
 function restorePosition(key: string): Position | null {
   try {
     const value = JSON.parse(localStorage.getItem(key) ?? 'null')
     if ((value?.side === 'left' || value?.side === 'right') &&
-      Number.isFinite(value.height) && value.height >= 0 && value.height <= 1) return value
+      Number.isFinite(value.height) && value.height >= 0 && value.height <= 1) return { ...value, horizontal: Number.isFinite(value.horizontal) ? clamp(value.horizontal, 0, 1) : value.side === 'left' ? 0 : 1 }
   } catch { /* Storage may be unavailable. */ }
   return null
 }
@@ -25,6 +25,8 @@ export default function HomeTally({ userId, progress, completed }: { userId: str
   const key = `hebbian:tally-position:v1:${userId}`
   const [params, setParams] = useSearchParams()
   const location = useLocation()
+  const [expanded, setExpanded] = useState(false)
+  const sheetDrag = useRef<{ id: number; y: number } | null>(null)
   const prompt = (location.state as { prompt?: string } | null)?.prompt
   const [open, setOpen] = useState(() => params.get('tally') === 'open')
   const [hasOpened, setHasOpened] = useState(open)
@@ -87,6 +89,7 @@ export default function HomeTally({ userId, progress, completed }: { userId: str
 
   function closeChat() {
     setOpen(false)
+    setExpanded(false)
     if (params.has('tally')) {
       const next = new URLSearchParams(params)
       next.delete('tally')
@@ -129,6 +132,7 @@ export default function HomeTally({ userId, progress, completed }: { userId: str
       const rect = el.getBoundingClientRect()
       const bounds = area.current!.getBoundingClientRect()
       const next: Position = { side: rect.left + rect.width / 2 < bounds.left + bounds.width / 2 ? 'left' : 'right',
+        horizontal: clamp((rect.left - bounds.left) / Math.max(1, bounds.width - size), 0, 1),
         height: clamp((rect.top - bounds.top) / Math.max(1, bounds.height - size), 0, 1) }
       setPosition(next)
       try { localStorage.setItem(key, JSON.stringify(next)) } catch { /* Keep the in-memory position. */ }
@@ -143,7 +147,7 @@ export default function HomeTally({ userId, progress, completed }: { userId: str
   return <>
     <div className={styles.area} ref={area} data-keyboard={keyboard || undefined}>
       <button type="button" className={styles.fab}
-        data-side={position?.side ?? 'left'} style={{ top: `calc((100% - ${size}px) * ${position?.height ?? 1})` }}
+        data-side={position?.side ?? 'left'} style={{ left: position ? `calc((100% - ${size}px) * ${position.horizontal ?? (position.side === 'left' ? 0 : 1)})` : 0, right: 'auto', top: `calc((100% - ${size}px) * ${position?.height ?? 1})` }}
         aria-label={`Conversar com a ${AI_NAME}`} aria-haspopup="dialog" data-no-page-swipe
         onPointerDown={start} onPointerMove={move} onPointerUp={(event) => finish(event, false)}
         onPointerCancel={(event) => finish(event, true)} onContextMenu={(event) => event.preventDefault()}
@@ -157,7 +161,22 @@ export default function HomeTally({ userId, progress, completed }: { userId: str
       </button>
     </div>
     {hasOpened && <Dialog title={AI_NAME} titleIcon={<AiAvatar state={reaction} size={38} progress={progress} />}
-      open={open} onClose={closeChat} className={styles.sheet}>
+      open={open} onClose={closeChat} className={expanded ? styles.sheet + ' ' + styles.fullscreen : styles.sheet}>
+      <div className={styles.expand} data-no-page-swipe
+        onPointerDown={(event) => {
+          sheetDrag.current = { id: event.pointerId, y: event.clientY }
+          event.currentTarget.setPointerCapture(event.pointerId)
+        }}
+        onPointerUp={(event) => {
+          const gesture = sheetDrag.current
+          sheetDrag.current = null
+          if (gesture?.id === event.pointerId && gesture.y - event.clientY > 60) {
+            setExpanded(true)
+          }
+        }}
+        onPointerCancel={() => { sheetDrag.current = null }}>
+        <button type="button" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>{expanded ? 'Reduzir conversa' : 'Puxe para cima para ampliar a conversa'}</button>
+      </div>
       <Suspense fallback={<p role="status">Abrindo conversa…</p>}><Chat onState={setReaction} prompt={prompt} /></Suspense>
     </Dialog>}
   </>

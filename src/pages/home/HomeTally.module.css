@@ -23,7 +23,7 @@
   transition: opacity .16s ease;
 }
 .fab[data-side='left'] { right: auto; left: 0; }
-.fab[data-dragging] { right: auto; left: var(--drag-x); top: var(--drag-y) !important; cursor: grabbing; }
+.fab[data-dragging] { right: auto; left: var(--drag-x) !important; top: var(--drag-y) !important; cursor: grabbing; }
 .fab:focus-visible { outline: 2px solid var(--color-secondary); outline-offset: 3px; }
 .area[data-scrolling] .fab:not([data-dragging]) { opacity: .55; }
 .area[data-keyboard], .area:has(~ dialog[open]), body:has(input:focus, textarea:focus, select:focus) .area { visibility: hidden; }
@@ -41,10 +41,16 @@ body:has(input:focus, textarea:focus, select:focus) .fab * { animation-play-stat
   animation: slide-up .23s ease-out both;
 }
 .sheet::backdrop { background: rgb(0 0 0 / 45%); }
-.sheet > div { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; gap: 8px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+.sheet > div { display: grid; grid-template-rows: auto auto minmax(0, 1fr); height: 100%; gap: 8px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 .sheet h2 { display: flex; align-items: center; gap: 8px; }
 @keyframes slide-up { from { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) {
   .sheet.sheet { animation: none; }
   .fab { transition: none; }
 }
+
+.expand { touch-action: none; text-align: center; }
+.expand button { border: 0; background: transparent; color: var(--color-text-muted); padding: 10px; cursor: pointer; }
+
+
+.sheet.fullscreen { width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh; border-radius: 0; padding-top: max(0px, env(safe-area-inset-top)); }

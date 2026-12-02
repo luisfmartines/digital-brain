@@ -249,17 +249,13 @@ export default function NativeApp() {
   )
 }
 
-// The native highlight follows the HTML capsule. Clipping it to the rim keeps
-// the WebView's original icons crisp and leaves all interaction in the DOM.
+// Keep the native glass in one rounded surface to avoid detached rims on iOS.
 function NavigationGlass({ bounds }: { bounds: NavigationGlassBounds }) {
-  const rim = 5
   return <View pointerEvents="none" accessibilityElementsHidden
-    style={{ position: 'absolute', top: bounds.y, left: bounds.x, width: bounds.width, height: bounds.height }}>
-    {[0, bounds.height - rim].map((offset) => <View key={offset}
-      style={{ position: 'absolute', top: offset, width: '100%', height: rim, overflow: 'hidden' }}>
-      <GlassView glassEffectStyle="clear" colorScheme="dark"
-        style={{ position: 'absolute', top: -offset, width: '100%', height: bounds.height, borderRadius: bounds.height / 2 }} />
-    </View>)}
+    style={{ position: 'absolute', top: bounds.y, left: bounds.x, width: bounds.width,
+      height: bounds.height, borderRadius: bounds.height / 2, overflow: 'hidden' }}>
+    <GlassView glassEffectStyle="clear" colorScheme="dark"
+      style={{ width: '100%', height: '100%', borderRadius: bounds.height / 2 }} />
   </View>
 }
 
@@ -279,3 +275,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 })
+
